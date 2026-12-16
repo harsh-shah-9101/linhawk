@@ -1,5 +1,12 @@
 # LinHawk — Windhawk mods, ported to KDE Plasma 6
 
+> **⚠️ Beta — not yet tested on a real Plasma desktop.** Every file passes
+> its syntax checks, but this first release has not been run on KDE Plasma
+> yet, so expect rough edges. The installer backs up your settings first, so
+> `./uninstall.sh --restore …` puts everything back. If something breaks,
+> please [open an issue](https://github.com/harsh-shah-9101/linhawk/issues)
+> and include the output of `journalctl --user -b | grep -iE "linhawk|qml"`.
+
 Windhawk does not run on Linux. Its mods inject C++ into Windows processes
 (`explorer.exe`, `dwm.exe`) and hook Win32 functions, and none of that exists
 on Linux. LinHawk gives you the same effects by rebuilding each mod with the
@@ -121,6 +128,6 @@ toggle them off and on. Restart plasmashell to reload the widgets:
 
 ## License
 
-GPL-3.0-or-later. Windhawk and its mods are separate projects by their
+GPL-3.0-or-later (see [LICENSE](LICENSE)). Windhawk and its mods are separate projects by their
 respective authors; LinHawk shares no code with them and only reproduces
 their behaviour on Plasma.
