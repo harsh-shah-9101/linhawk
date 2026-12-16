@@ -1,0 +1,14 @@
+#!/bin/sh
+# LinHawk launcher: finds the app's Python package next to it (AppImage,
+# a checkout of the repository) or in /usr/share/linhawk (.deb).
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+for root in "$here/../share/linhawk" "$here/../.." /usr/share/linhawk; do
+    if [ -d "$root/app/linhawk_app" ]; then
+        root="$(cd "$root" && pwd)"
+        export LINHAWK_DATA="$root"
+        export PYTHONPATH="$root/app${PYTHONPATH:+:$PYTHONPATH}"
+        exec python3 -m linhawk_app "$@"
+    fi
+done
+echo "linhawk: cannot find the app files" >&2
+exit 1

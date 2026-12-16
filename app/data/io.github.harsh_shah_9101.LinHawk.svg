@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a7bfd"/>
+      <stop offset="1" stop-color="#7b3fe4"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#bg)"/>
+  <rect x="8" y="8" width="112" height="56" rx="28" fill="url(#sheen)"/>
+  <!-- a hawk gliding: two swept wings and a tail -->
+  <path d="M64 46 C52 34 34 30 18 34 C32 40 42 50 48 62 C52 58 58 56 64 56 C70 56 76 58 80 62 C86 50 96 40 110 34 C94 30 76 34 64 46 Z"
+        fill="#ffffff"/>
+  <path d="M56 60 L64 96 L72 60 C68 58.5 60 58.5 56 60 Z" fill="#ffffff" fill-opacity="0.85"/>
+  <circle cx="64" cy="52" r="5" fill="#ffffff"/>
+</svg>

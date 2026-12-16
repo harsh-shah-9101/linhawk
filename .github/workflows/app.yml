@@ -1,0 +1,107 @@
+name: LinHawk app
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb dbus-x11 \
+            desktop-file-utils appstream libglib2.0-bin pyflakes3 libfuse2t64 file
+
+      - name: Lint
+        run: |
+          pyflakes3 app/linhawk_app app/build.py
+          desktop-file-validate app/data/*.desktop
+          appstreamcli validate --no-net --pedantic app/data/*.metainfo.xml || appstreamcli validate --no-net app/data/*.metainfo.xml
+          glib-compile-schemas --strict --dry-run gnome/*/schemas
+
+      - name: Get appimagetool
+        run: |
+          curl -fsSL -o /usr/local/bin/appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /usr/local/bin/appimagetool
+
+      - name: Build packages
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          python3 app/build.py
+          ls -la dist
+
+      - name: Check the .deb
+        run: |
+          dpkg-deb --info dist/*.deb
+          dpkg-deb --contents dist/*.deb | head -40
+          sudo apt-get install -y ./dist/linhawk_*_all.deb
+          linhawk --check
+
+      - name: Start the app (GNOME and Plasma views)
+        run: |
+          for session in GNOME KDE; do
+            echo "== $session"
+            XDG_CURRENT_DESKTOP=$session dbus-run-session -- \
+              xvfb-run -a timeout 12 linhawk > app-$session.log 2>&1 || code=$?
+            cat app-$session.log
+            # timeout's 124 means the window was still open after 12 s: good.
+            if [ "${code:-0}" != "124" ] && [ "${code:-0}" != "0" ]; then
+              echo "the app exited with $code"; exit 1
+            fi
+            if grep -q Traceback app-$session.log; then
+              echo "Python error in the $session view"; exit 1
+            fi
+            unset code
+          done
+
+      - name: Open every mod page with the extension installed
+        run: |
+          ext=~/.local/share/gnome-shell/extensions/linhawk@harsh-shah-9101.github.io
+          mkdir -p "$ext"
+          cp -r gnome/linhawk@harsh-shah-9101.github.io/. "$ext"/
+          glib-compile-schemas "$ext/schemas"
+          LINHAWK_SELFTEST=1 XDG_CURRENT_DESKTOP=GNOME dbus-run-session -- \
+            xvfb-run -a timeout 40 linhawk 2>&1 | tee selftest.log
+          grep -q 'selftest: opened' selftest.log
+          ! grep -q Traceback selftest.log
+
+      - name: Check the AppImage
+        run: |
+          file dist/LinHawk-x86_64.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 ./dist/LinHawk-x86_64.AppImage --check
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linhawk-packages
+          path: |
+            dist/*.deb
+            dist/*.AppImage
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.deb
+            dist/*.AppImage
+          body: |
+            **Download** `linhawk_*_all.deb` (Ubuntu / Debian: double-click it, or
+            `sudo apt install ./linhawk_*_all.deb`) or `LinHawk-x86_64.AppImage`
+            (any distribution: make it executable and run it).
+
+            Open **LinHawk** from your app menu and press **Install**. It needs
+            GNOME 46+ (Ubuntu 24.04 or newer) or KDE Plasma 6, with GTK 4 and
+            libadwaita (already there on Ubuntu; elsewhere install
+            `python3-gobject` / `python3-gi` and `libadwaita`).

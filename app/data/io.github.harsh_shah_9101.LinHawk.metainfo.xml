@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.harsh_shah_9101.LinHawk</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>LinHawk</name>
+  <summary>Windhawk mods for GNOME and KDE Plasma</summary>
+  <description>
+    <p>LinHawk brings popular Windhawk mods to Linux: a macOS dock, a Dynamic
+    Island, genie and wobbly windows, a 3D Alt+Tab, a charging animation,
+    Siri-style search and more. This app installs and updates them, and turns
+    each one on, off and sets it up, like Windhawk does on Windows.</p>
+    <p>Not affiliated with Windhawk or Ramen Software.</p>
+  </description>
+  <launchable type="desktop-id">io.github.harsh_shah_9101.LinHawk.desktop</launchable>
+  <url type="homepage">https://github.com/harsh-shah-9101/linhawk</url>
+  <url type="bugtracker">https://github.com/harsh-shah-9101/linhawk/issues</url>
+  <developer id="io.github.harsh_shah_9101">
+    <name>Harsh Shah</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-16"/>
+  </releases>
+</component>

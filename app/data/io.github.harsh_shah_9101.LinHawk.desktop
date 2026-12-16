@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=LinHawk
+GenericName=Desktop Mods
+Comment=Windhawk mods for GNOME and KDE Plasma: turn them on, off and set them up
+Exec=linhawk
+Icon=io.github.harsh_shah_9101.LinHawk
+Terminal=false
+Categories=Settings;DesktopSettings;GTK;
+Keywords=windhawk;dock;island;tweaks;mods;extension;
+StartupNotify=true
