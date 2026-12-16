@@ -2,6 +2,7 @@
 //
 // Small helpers shared by the LinHawk modules.
 
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -110,4 +111,30 @@ export function windowNames(metaWindow) {
 export function isExcluded(metaWindow, list) {
     const excluded = (list ?? []).map(s => String(s).toLowerCase().replace(/\.desktop$/, ''));
     return windowNames(metaWindow).some(n => excluded.includes(n));
+}
+
+/**
+ * Calls handler(keysym, modifierState) for key presses on actor, before the
+ * actor's own key handling. GNOME 50 replaced key signals with
+ * Clutter.KeyController; GNOME 46-49 use the key-press-event signal.
+ * The handler returns Clutter.EVENT_STOP or Clutter.EVENT_PROPAGATE.
+ */
+export function onKeyPress(actor, handler) {
+    if (Clutter.KeyController) {
+        const controller = new Clutter.KeyController();
+        controller.connect('key-press', c => {
+            const [, keysym] = c.get_key();
+            const [, pressed, latched, locked] = c.get_state();
+            return handler(keysym, pressed | latched | locked);
+        });
+        actor.add_action(controller);
+        return;
+    }
+    actor.connect('key-press-event', (_a, event) => handler(event.get_key_symbol(), event.get_state()));
+}
+
+/** Lower-case, accents removed: "Ação" -> "acao". */
+export function fold(text, ignoreAccents = true) {
+    const s = String(text ?? '').toLowerCase();
+    return ignoreAccents ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s;
 }

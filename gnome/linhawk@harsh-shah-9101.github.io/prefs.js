@@ -178,5 +178,52 @@ export default class LinHawkPreferences extends ExtensionPreferences {
             stringRow(s, 'charging-sound-unplugged', 'Sound when unplugged (file path, empty = none)'),
         ]);
         window.add(charging);
+
+        const siri = new Adw.PreferencesPage({title: 'Siri', icon_name: 'system-search-symbolic'});
+        group(siri, 'Siri Plus Launchpad', 'Press Super to search apps, files, actions and the clipboard. ' +
+            'Ctrl+1 to Ctrl+4 pick a category; the dock\'s apps button opens Launchpad.', [
+            switchRow(s, 'siri-enabled', 'Enable'),
+            switchRow(s, 'siri-super-key', 'Super key opens Siri', 'Off: Super opens the Activities overview as usual'),
+            switchRow(s, 'siri-search-everywhere', 'Typing searches everything at once'),
+            switchRow(s, 'siri-ignore-accents', 'Ignore accents (acao finds ação)'),
+            switchRow(s, 'siri-calculator', 'Calculator'),
+            switchRow(s, 'siri-files', 'Search files in your home folder'),
+            switchRow(s, 'siri-clipboard', 'Clipboard history', 'Kept in memory only, never written to disk'),
+            spinRow(s, 'siri-clipboard-size', 'Clipboard items', 5, 200),
+        ]);
+        group(siri, 'Look', '', [
+            spinRow(s, 'siri-pill-width', 'Bar width (px)', 320, 1200, 10),
+            spinRow(s, 'siri-panel-width', 'Results width (px)', 360, 1400, 10),
+            spinRow(s, 'siri-transparency', 'Opacity (%)', 20, 100),
+            spinRow(s, 'siri-corner-radius', 'Corner radius (px)', 0, 60),
+            switchRow(s, 'siri-blur-background', 'Blur the desktop behind'),
+            spinRow(s, 'siri-intro-ms', 'Open animation (ms)', 0, 2000, 10),
+            spinRow(s, 'siri-outro-ms', 'Close animation (ms)', 0, 2000, 10),
+            spinRow(s, 'siri-icon-size', 'Launchpad icon size (px)', 32, 128),
+        ]);
+        window.add(siri);
+
+        const extras = new Adw.PreferencesPage({title: 'Extras', icon_name: 'preferences-other-symbolic'});
+        group(extras, 'Notification center', 'Windows 11 Notification Center Styler: glass notification, calendar and quick settings panels.', [
+            switchRow(s, 'nc-enabled', 'Enable'),
+            switchRow(s, 'nc-quick-settings', 'Also style quick settings'),
+            spinRow(s, 'nc-opacity', 'Panel opacity (%)', 30, 100),
+        ]);
+        group(extras, 'File operations', 'File Operation Styler: a progress card while Files copies or moves.', [
+            switchRow(s, 'fileop-enabled', 'Enable'),
+            switchRow(s, 'fileop-bar', 'Show the progress bar'),
+            switchRow(s, 'fileop-all-apps', 'Also for other apps that report progress (downloads)'),
+        ]);
+        group(extras, 'Disk usage', 'Enhanced Disk Usage: disks with styled usage bars in the top bar.', [
+            switchRow(s, 'disk-enabled', 'Enable'),
+            switchRow(s, 'disk-show-percent', 'Show the system disk % next to the icon'),
+            spinRow(s, 'disk-full-percent', 'Turn red when used (%)', 50, 100),
+            switchRow(s, 'disk-gloss', 'Gloss on the bars'),
+            stringRow(s, 'disk-normal-start', 'Bar colour start'),
+            stringRow(s, 'disk-normal-end', 'Bar colour end'),
+            stringRow(s, 'disk-full-start', 'Full bar colour start'),
+            stringRow(s, 'disk-full-end', 'Full bar colour end'),
+        ]);
+        window.add(extras);
     }
 }

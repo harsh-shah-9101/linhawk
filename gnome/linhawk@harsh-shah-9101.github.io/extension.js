@@ -17,6 +17,10 @@ import {ScreenCorners} from './modules/screenCorners.js';
 import {Translucent} from './modules/translucent.js';
 import {ShakeCursor} from './modules/shakeCursor.js';
 import {RunDialog} from './modules/runDialog.js';
+import {Siri} from './modules/siri.js';
+import {NotificationCenter} from './modules/notifications.js';
+import {FileOps} from './modules/fileOps.js';
+import {DiskUsage} from './modules/diskUsage.js';
 
 // prefix: settings keys starting with "<prefix>-" belong to the module.
 // enabledKey: null = always on (the module checks its own keys live).
@@ -31,6 +35,10 @@ const MODULES = [
     {name: 'translucent', Class: Translucent, prefixes: ['translucent'], enabledKey: 'translucent-enabled'},
     {name: 'shake', Class: ShakeCursor, prefixes: ['shake'], enabledKey: 'shake-enabled'},
     {name: 'run', Class: RunDialog, prefixes: ['run'], enabledKey: 'run-enabled'},
+    {name: 'siri', Class: Siri, prefixes: ['siri'], enabledKey: 'siri-enabled'},
+    {name: 'notifications', Class: NotificationCenter, prefixes: ['nc'], enabledKey: 'nc-enabled'},
+    {name: 'fileOps', Class: FileOps, prefixes: ['fileop'], enabledKey: 'fileop-enabled'},
+    {name: 'diskUsage', Class: DiskUsage, prefixes: ['disk'], enabledKey: 'disk-enabled'},
 ];
 
 // Keys a running module reacts to by itself (no restart).
@@ -57,6 +65,11 @@ export default class LinHawkExtension extends Extension {
             this._stop(module);
         this._running = null;
         this._settings = null;
+    }
+
+    /** A running module by name, for modules that work together. */
+    getModule(name) {
+        return this._running?.get(name) ?? null;
     }
 
     _start(module) {

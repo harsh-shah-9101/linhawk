@@ -40,8 +40,9 @@ function appWindows(app) {
 }
 
 export class Dock {
-    constructor(settings) {
+    constructor(settings, ext) {
         this._settings = settings;
+        this._ext = ext;
         this._base = settings.get_int('dock-icon-size');
         this._spacing = settings.get_int('dock-icon-spacing');
         this._maxScale = settings.get_int('dock-max-scale') / 100;
@@ -416,6 +417,11 @@ export class Dock {
     _onClick(entry, button) {
         const app = entry.app;
         if (!app) {
+            const siri = this._ext?.getModule?.('siri');
+            if (siri) {
+                siri.openLaunchpad();
+                return;
+            }
             if (Main.overview.visible)
                 Main.overview.hide();
             else

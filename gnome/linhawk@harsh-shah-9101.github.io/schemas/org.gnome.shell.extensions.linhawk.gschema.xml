@@ -110,5 +110,42 @@
     <!-- Modern Run Dialog -->
     <key name="run-enabled" type="b"><default>true</default></key>
     <key name="run-shortcut" type="as"><default>['&lt;Super&gt;r']</default></key>
+    <!-- Siri Plus Launchpad -->
+    <key name="siri-enabled" type="b"><default>true</default></key>
+    <key name="siri-super-key" type="b"><default>true</default></key>
+    <key name="siri-pill-width" type="i"><range min="320" max="1200"/><default>560</default></key>
+    <key name="siri-panel-width" type="i"><range min="360" max="1400"/><default>680</default></key>
+    <key name="siri-intro-ms" type="i"><range min="0" max="2000"/><default>520</default></key>
+    <key name="siri-outro-ms" type="i"><range min="0" max="2000"/><default>420</default></key>
+    <key name="siri-transparency" type="i"><range min="20" max="100"/><default>80</default></key>
+    <key name="siri-corner-radius" type="i"><range min="0" max="60"/><default>26</default></key>
+    <key name="siri-blur-background" type="b"><default>true</default></key>
+    <key name="siri-search-everywhere" type="b"><default>true</default></key>
+    <key name="siri-ignore-accents" type="b"><default>true</default></key>
+    <key name="siri-calculator" type="b"><default>true</default></key>
+    <key name="siri-files" type="b"><default>true</default></key>
+    <key name="siri-clipboard" type="b"><default>true</default></key>
+    <key name="siri-clipboard-size" type="i"><range min="5" max="200"/><default>30</default></key>
+    <key name="siri-icon-size" type="i"><range min="32" max="128"/><default>64</default></key>
+
+    <!-- Windows 11 Notification Center Styler -->
+    <key name="nc-enabled" type="b"><default>true</default></key>
+    <key name="nc-quick-settings" type="b"><default>true</default></key>
+    <key name="nc-opacity" type="i"><range min="30" max="100"/><default>82</default></key>
+
+    <!-- File Operation Styler -->
+    <key name="fileop-enabled" type="b"><default>true</default></key>
+    <key name="fileop-bar" type="b"><default>true</default></key>
+    <key name="fileop-all-apps" type="b"><default>false</default></key>
+
+    <!-- Enhanced Disk Usage -->
+    <key name="disk-enabled" type="b"><default>true</default></key>
+    <key name="disk-show-percent" type="b"><default>false</default></key>
+    <key name="disk-full-percent" type="i"><range min="50" max="100"/><default>90</default></key>
+    <key name="disk-normal-start" type="s"><default>'#2ECC71'</default></key>
+    <key name="disk-normal-end" type="s"><default>'#27AE60'</default></key>
+    <key name="disk-full-start" type="s"><default>'#E74C3C'</default></key>
+    <key name="disk-full-end" type="s"><default>'#C0392B'</default></key>
+    <key name="disk-gloss" type="b"><default>true</default></key>
   </schema>
 </schemalist>

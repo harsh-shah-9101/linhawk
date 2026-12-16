@@ -183,3 +183,303 @@
     padding: 10px 12px;
     font-size: 12pt;
 }
+
+/* LinHawk: Siri Plus Launchpad */
+
+.linhawk-siri-pill {
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+    padding: 0 18px 0 10px;
+    spacing: 12px;
+}
+
+.linhawk-siri-orb {
+    border-radius: 999px;
+}
+
+.linhawk-siri-entry,
+.linhawk-siri-entry:focus,
+.linhawk-siri-entry:hover {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    color: #ffffff;
+    font-size: 17pt;
+    caret-color: #ffffff;
+    selected-color: #ffffff;
+    selection-background-color: rgba(68, 127, 239, 0.6);
+    padding: 0;
+}
+
+.linhawk-siri-entry StLabel.hint-text {
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.linhawk-siri-chip {
+    color: #ffffff;
+    font-size: 10pt;
+    font-weight: bold;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background-gradient-direction: horizontal;
+    background-gradient-start: #447fef;
+    background-gradient-end: #b44bff;
+}
+
+.linhawk-siri-more {
+    color: rgba(255, 255, 255, 0.7);
+    border-radius: 999px;
+    padding: 8px;
+}
+
+.linhawk-siri-more:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.linhawk-siri-panel {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 12px 44px rgba(0, 0, 0, 0.45);
+    padding: 10px 8px;
+}
+
+.linhawk-siri-list {
+    spacing: 2px;
+}
+
+.linhawk-siri-header {
+    padding: 8px 12px 4px 12px;
+}
+
+.linhawk-siri-header-label {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 9pt;
+    font-weight: bold;
+}
+
+.linhawk-siri-showall {
+    color: #8ab4ff;
+    font-size: 9pt;
+    padding: 0 4px;
+}
+
+.linhawk-siri-row {
+    border-radius: 14px;
+    padding: 7px 12px;
+    color: #ffffff;
+}
+
+.linhawk-siri-row:hover {
+    background-color: rgba(255, 255, 255, 0.07);
+}
+
+.linhawk-siri-row:selected {
+    background-gradient-direction: horizontal;
+    background-gradient-start: rgba(68, 127, 239, 0.55);
+    background-gradient-end: rgba(180, 75, 255, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.linhawk-siri-row-icon {
+    margin-right: 12px;
+}
+
+.linhawk-siri-row-title {
+    color: #ffffff;
+    font-size: 11pt;
+}
+
+.linhawk-siri-row-subtitle {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 9pt;
+}
+
+.linhawk-siri-row-hint {
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 9pt;
+}
+
+.linhawk-siri-recent {
+    spacing: 6px;
+    padding: 2px 8px 8px 8px;
+}
+
+.linhawk-siri-tile {
+    border-radius: 14px;
+    padding: 8px 6px;
+    width: 72px;
+}
+
+.linhawk-siri-tile:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.linhawk-siri-tile-label {
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 8pt;
+    text-align: center;
+    padding-top: 4px;
+}
+
+.linhawk-siri-empty {
+    color: rgba(255, 255, 255, 0.5);
+    padding: 14px;
+}
+
+.linhawk-launchpad-entry {
+    width: 360px;
+    border-radius: 999px;
+    padding: 8px 16px;
+    margin-bottom: 28px;
+    background-color: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+.linhawk-launchpad-grid {
+    padding: 12px;
+}
+
+.linhawk-launchpad-tile {
+    border-radius: 18px;
+    padding: 10px 4px;
+}
+
+.linhawk-launchpad-tile:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.linhawk-launchpad-label {
+    color: #ffffff;
+    font-size: 10pt;
+    padding-top: 6px;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+/* LinHawk: notification center (Windows 11 WindowGlass) */
+
+.linhawk-nc {
+    border-radius: 22px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.linhawk-nc .message,
+.linhawk-nc .notification,
+.linhawk-nc .events-button,
+.linhawk-nc .world-clocks-button,
+.linhawk-nc .weather-button,
+.linhawk-nc .calendar,
+.linhawk-nc .quick-toggle,
+.linhawk-nc .quick-slider,
+.linhawk-nc .quick-toggle-menu-button {
+    border-radius: 16px;
+}
+
+.linhawk-nc .message,
+.linhawk-nc .notification,
+.linhawk-nc .events-button,
+.linhawk-nc .world-clocks-button,
+.linhawk-nc .weather-button,
+.linhawk-nc .calendar {
+    background-color: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.linhawk-nc .message:hover,
+.linhawk-nc .events-button:hover,
+.linhawk-nc .world-clocks-button:hover,
+.linhawk-nc .weather-button:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.linhawk-nc .calendar-day.calendar-today,
+.linhawk-nc .calendar-today {
+    border-radius: 999px;
+}
+
+.linhawk-nc .message-list-clear-button,
+.linhawk-nc .dnd-button {
+    border-radius: 999px;
+}
+
+.linhawk-nc-banners .message,
+.linhawk-nc-banners .notification,
+.linhawk-nc-banners .notification-banner {
+    border-radius: 18px;
+    background-color: rgba(28, 28, 32, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+/* LinHawk: file operation card */
+
+.linhawk-fileop-card {
+    background-color: rgba(24, 24, 28, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 20px;
+    padding: 14px 18px 14px 14px;
+    spacing: 14px;
+    min-width: 300px;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
+}
+
+.linhawk-fileop-title {
+    color: #ffffff;
+    font-size: 12pt;
+    font-weight: bold;
+}
+
+.linhawk-fileop-detail {
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 10pt;
+    padding: 2px 0 8px 0;
+}
+
+.linhawk-fileop-track {
+    height: 8px;
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.linhawk-fileop-fill {
+    height: 8px;
+    border-radius: 4px;
+}
+
+/* LinHawk: disk usage */
+
+.linhawk-disk-item {
+    spacing: 14px;
+    padding: 10px 16px;
+}
+
+.linhawk-disk-box {
+    spacing: 5px;
+}
+
+.linhawk-disk-name {
+    font-weight: bold;
+}
+
+.linhawk-disk-track {
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(187, 187, 187, 0.5);
+}
+
+.linhawk-disk-fill {
+    border-radius: 6px;
+}
+
+.linhawk-disk-gloss {
+    border-radius: 6px 6px 0 0;
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(255, 255, 255, 0.45);
+    background-gradient-end: rgba(255, 255, 255, 0.05);
+}
+
+.linhawk-disk-text {
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.75);
+}

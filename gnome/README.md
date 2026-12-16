@@ -23,12 +23,21 @@ settings match one real Windhawk setup.
 | Translucent Windows | 97 % focused / 88 % other windows (no blur, see below) |
 | Mac Magnifying Cursor | Shake the mouse and the pointer grows to 400 % |
 | Modern Run Dialog | Super+R opens a restyled run dialog |
+| Siri Plus Launchpad | Super opens a Siri-style glass search bar with a wave orb: apps, files, actions, Settings pages, calculator, clipboard history; full-screen Launchpad grid |
+| Windows 11 Notification Center Styler | Glass notification, calendar and quick-settings panels that open with a spring |
+| File Operation Styler | A progress card with a ring and time left while Files copies or moves |
+| Enhanced Disk Usage | Top-bar disk menu with the mod's green/red gradient usage bars |
 
 Every feature has its own switch in the settings.
 
-**Not the same as Windows:** GNOME Shell cannot blur what is behind an
-ordinary window cheaply, so translucent windows are see-through without the
-acrylic blur.
+**Not the same as Windows:**
+- GNOME Shell cannot blur what is behind an ordinary window cheaply, so
+  translucent windows are see-through without the acrylic blur.
+- Siri Plus Launchpad: voice, "Hey Siri", AI chat, weather, phone link and
+  the drop shelf are not ported (they need cloud AI keys or Windows
+  services). Clipboard history is kept in memory only.
+- The File Explorer and Settings stylers are not ported: they restyle Windows
+  apps that do not exist on Linux.
 
 ## Requirements
 
@@ -98,6 +107,15 @@ dock or remove it.
   *Charging → Preview*.
 - **Shake the mouse** quickly left and right. The pointer grows.
 - Press **Super+R** and type a command.
+- Press **Super**. The Siri bar springs open. Type an app name, a file name,
+  `wifi`, `restart` or `12*7+3`. Arrow keys and Enter pick a result,
+  Ctrl+1 to Ctrl+4 switch to Applications, Files, Actions and Clipboard, and
+  Esc closes. Type `launchpad` (or click the dock's apps button) for the
+  full-screen app grid. Super no longer opens the Activities overview. Turn
+  that back on with *Siri → Super key opens Siri*.
+- Click the **clock**. The notification and calendar panel is glass now.
+- **Copy a big folder** in Files. A progress card slides in at the bottom right.
+- Click the **drive icon** in the top bar to see your disks.
 
 ## Uninstall
 

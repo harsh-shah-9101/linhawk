@@ -1,9 +1,9 @@
 {
   "uuid": "linhawk@harsh-shah-9101.github.io",
   "name": "LinHawk",
-  "description": "Windhawk mods ported to GNOME: genie minimize, wobbly windows, 3D Alt+Tab, a magnifying dock, a media island, charging animation, rounded screen corners, translucent windows, shake-to-find cursor and a Super+R run dialog. Beta.",
+  "description": "Windhawk mods ported to GNOME: genie minimize, wobbly windows, 3D Alt+Tab, a magnifying dock, a media island, charging animation, rounded screen corners, translucent windows, shake-to-find cursor, a Super+R run dialog, a Siri-style launcher with Launchpad, glass notification center, file copy progress card and disk usage menu. Beta.",
   "shell-version": ["46", "47", "48", "49", "50"],
   "url": "https://github.com/harsh-shah-9101/linhawk",
   "settings-schema": "org.gnome.shell.extensions.linhawk",
-  "version-name": "0.2.0-beta"
+  "version-name": "0.3.0-beta"
 }
