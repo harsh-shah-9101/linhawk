@@ -190,10 +190,11 @@ export default class LinHawkPreferences extends ExtensionPreferences {
         ]);
 
         const island = page(window, 'island', 'Island', 'view-pin-symbolic');
-        group(island, 'Mac Island', 'The island at the top of the screen takes the clock\'s place. Click the time ' +
-            'for the calendar and notifications, the cover for what is playing, the gear for the control center. ' +
-            'Right-click it for these settings.', [
+        group(island, 'Mac Island', 'The island is the top of the screen, like on Windows. Each item opens its own ' +
+            'panel under it: the time the calendar, the gear the control center, the battery, the cover what is ' +
+            'playing, the power button. Right-click it for its menu.', [
             switchRow(s, 'island-enabled', 'Enable'),
+            switchRow(s, 'island-hide-top-bar', 'Hide GNOME\'s top bar', 'The island takes its place; the top bar still shows in the Activities overview'),
             comboRow(s, 'island-style', 'Style', [
                 ['notch', 'Notch (hangs from the top edge)'],
                 ['pill', 'Island (floating pill)'],
@@ -219,6 +220,7 @@ export default class LinHawkPreferences extends ExtensionPreferences {
             spinRow(s, 'island-size', 'Size (%)', 60, 160, 5),
             spinRow(s, 'island-opacity', 'Opacity (%)', 30, 100),
             spinRow(s, 'island-notch-curve', 'Notch curve (%)', 0, 200, 5, 'How far the notch flares into the top edge'),
+            spinRow(s, 'island-panel-size', 'Panel size (%)', 70, 150, 5, 'The control center, calendar and other panels'),
         ]);
         group(island, 'Liquid Glass', '', [
             switchRow(s, 'island-glass', 'Liquid Glass'),

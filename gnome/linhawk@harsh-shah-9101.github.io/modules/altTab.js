@@ -510,9 +510,14 @@ export class AltTab {
     }
 
     enable() {
+        // GNOME passes (display, window, binding) on some versions and
+        // (display, window, event, binding) on others: take the binding
+        // from wherever it is.
         for (const name of BINDINGS) {
-            Main.wm.setCustomKeybindingHandler(name, Shell.ActionMode.NORMAL,
-                (display, window, event, binding) => this._start(binding));
+            Main.wm.setCustomKeybindingHandler(name, Shell.ActionMode.NORMAL, (...args) => {
+                const binding = args.find(a => a && typeof a.is_reversed === 'function');
+                this._start(binding, name);
+            });
         }
     }
 
@@ -526,20 +531,26 @@ export class AltTab {
         }
     }
 
-    _start(binding) {
+    _start(binding, name) {
         if (this._popup)
             return;
-        const popup = new CoverSwitcher(this._settings, () => {
-            if (this._popup === popup)
-                this._popup = null;
-        });
-        this._popup = popup;
+        const backward = binding ? binding.is_reversed() : name.endsWith('-backward');
+        // Without the binding, assume Alt (GNOME's default).
+        const mask = binding ? binding.get_mask() : Clutter.ModifierType.MOD1_MASK;
+        let popup = null;
         try {
-            if (!popup.show(binding.is_reversed(), binding.get_mask()))
+            popup = new CoverSwitcher(this._settings, () => {
+                if (this._popup === popup)
+                    this._popup = null;
+            });
+            this._popup = popup;
+            if (!popup.show(backward, mask))
                 popup.destroy();
         } catch (e) {
-            console.error(`LinHawk Alt+Tab: ${e.message}`);
-            popup.destroy();
+            console.error(`LinHawk Alt+Tab: ${e.message}\n${e.stack}`);
+            Main.notifyError('LinHawk: Alt+Tab failed', e.message);
+            popup?.destroy();
+            this._popup = null;
         }
     }
 }

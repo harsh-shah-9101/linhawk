@@ -17,7 +17,7 @@ settings match one real Windhawk setup.
 | Wobbly Windows | Jelly windows while dragging (High preset: stiffness 3, drag 92, move factor 20) |
 | Alt+Tab Flip 3D | 3D switcher: iTab (floor + reflections), Cover Flow, Flip 3D |
 | macOS Style Dock + Taskbar Dock Animation | Floating dock: Files first, squircle icon tiles, Trash with divider, macOS border, magnification 130 %, bounce, mac / Windows 11 indicators, tooltips with a tail, hybrid auto-hide, own Dock Theme settings page |
-| Mac Island Dock | Mac Island at the top: date and time, battery, control center, power menu, what is playing (any MPRIS player), bell, CPU / RAM / network; Notch / Island / Bar styles; Black, Graphite, Light, Accent, Glass, Auto, Auto inverted, Custom and Vice themes; Liquid Glass; auto-hide to a line; own Island settings page |
+| Mac Island Dock | Mac Island instead of GNOME's top bar: date and time, battery, control center, power, what is playing (any MPRIS player), bell, CPU / RAM / network, each opening its own panel (control center with Wi-Fi networks, Bluetooth, airplane mode, Do Not Disturb, night light, dark mode, brightness, sound; calendar; battery and power mode; media with each app's volume; notifications; power); Notch / Island / Bar styles; Black, Graphite, Light, Accent, Glass, Auto, Auto inverted, Custom and Vice themes; Liquid Glass; auto-hide to a line; own Island settings page |
 | Charging Animation | The desktop bends like water (GPU refraction ripple / linear wave, as in the Windows mod) or edge glow / energy fill, plus the Fluent Minimal battery card |
 | Monitor Rounded Edges | 10 px rounded screen corners with a 1 px hairline |
 | Translucent Windows | 97 % focused / 88 % other windows (no blur, see below) |
@@ -113,10 +113,13 @@ opaque background (35 %) instead of Windows' 15 % + blur.
   to open a new window, and right-click for the window list and pin/quit.
 - **Look at the top of the screen.** A notch shows the date and time, the
   control center, the battery and the power button, and takes the clock's
-  place. After 5 seconds away it shrinks to a thin line; move the mouse to
-  the top centre (or click the line) and it springs back. Click the time for
-  the calendar, the gear for the control center, the power button for lock /
-  suspend / restart / power off, and right-click for Island Settings.
+  place, and GNOME's top bar is hidden (it still shows in the Activities
+  overview; turn this off in Island settings). After 5 seconds away it
+  shrinks to a thin line; move the mouse to the top centre (or click the
+  line) and it springs back. Each item opens its own panel under it: the
+  time the calendar, the gear the control center (Wi-Fi networks,
+  Bluetooth, brightness, sound...), the battery, the power button. Press
+  Esc or click outside to close it; right-click the island for its menu.
 - **Play music** in Spotify, Firefox or Rhythmbox. The island shows the cover
   and dancing bars. Hover it for the title and the play controls; click the
   cover for the player card.

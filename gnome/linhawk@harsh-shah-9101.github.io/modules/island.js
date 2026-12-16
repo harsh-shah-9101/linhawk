@@ -6,11 +6,13 @@
 // auto-hide to a thin line after 5 s, the date and time, the control
 // center, the battery and the power button.
 //
-// It floats over GNOME's top bar and takes the clock's place. Click the
-// clock for the calendar and notifications, the control center or battery
-// for quick settings, the cover for what's playing, the power button for
-// lock / sleep / log out / restart / power off. Right-click for Island
-// Settings. Hover it and it springs open with the title and controls.
+// GNOME's top bar is hidden (an option) and the island is the top of the
+// screen, like on Windows. Each item opens the island's own panel under it
+// (modules/islandPanels.js), none of GNOME's menus: the clock the calendar,
+// the gear the control center, the battery its panel, the cover what's
+// playing, the power button lock / sleep / log out / restart / power off,
+// right-click the island's menu. Hover it and it springs open with the
+// title and controls.
 //
 // Styles (like Windows): Notch (hangs from the top edge with curved
 // shoulders, "Notch curve"), Island (a floating pill) and Bar (the whole
@@ -28,12 +30,10 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
-import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 import {getPointerWatcher} from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
 
-import {accentColor, addChrome, parseColor, removeChrome, vertical} from '../lib/util.js';
+import {accentColor, addChrome, parseColor, removeChrome, trackChrome, vertical} from '../lib/util.js';
+import {PanelHost} from './islandPanels.js';
 
 const MPRIS_PREFIX = 'org.mpris.MediaPlayer2.';
 const MPRIS_PATH = '/org/mpris/MediaPlayer2';
@@ -146,7 +146,7 @@ export class Island {
         this._current = null;
         this._expanded = false;
         this._minimized = false;
-        this._menus = [];
+        this._items = [];
         this._timeouts = new Set();
         this._cpuLast = null;
         this._netLast = null;
@@ -185,14 +185,16 @@ export class Island {
     // ---- life -----------------------------------------------------------
     enable() {
         this._dateMenu = Main.panel.statusArea.dateMenu ?? null;
-        this._quick = Main.panel.statusArea.quickSettings ?? null;
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._notifSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
         this._theme = this._makeTheme();
+        this._panels = new PanelHost(this);
 
+        if (this._on('island-hide-top-bar'))
+            this._hideTopBar();
         this._build();
         this._takeOverClock();
-        if (this._style === 'bar')
+        if (this._style === 'bar' && !this._topBarHidden)
             this._paintBar();
 
         this._interface.connectObject(
@@ -233,6 +235,8 @@ export class Island {
     }
 
     disable() {
+        this._panels?.destroy();
+        this._panels = null;
         for (const id of this._timeouts)
             GLib.source_remove(id);
         this._timeouts.clear();
@@ -262,27 +266,11 @@ export class Island {
         Main.panel.disconnectObject(this);
         this._indicator?.disconnectObject(this);
         this._dateMenu?.container.disconnectObject(this);
-        this._dateMenu?.menu.disconnectObject(this);
-        this._quick?.menu.disconnectObject(this);
         Shell.WindowTracker.get_default().disconnectObject(this);
 
-        for (const menu of this._menus) {
-            try {
-                this._menuManager?.removeMenu(menu);
-            } catch (e) {
-                // already gone
-            }
-            menu.destroy();
-        }
-        this._menus = [];
-
-        // Give GNOME its clock, its menu and its top bar back.
-        if (this._dateMenu) {
-            if (this._savedSource)
-                this._dateMenu.menu.sourceActor = this._savedSource;
-            this._dateMenu.container.show();
-        }
-        this._savedSource = null;
+        // Give GNOME its clock and its top bar back.
+        this._dateMenu?.container.show();
+        this._restoreTopBar();
         if (this._barStyleSaved !== undefined) {
             Main.panel.style = this._barStyleSaved;
             this._barStyleSaved = undefined;
@@ -389,11 +377,13 @@ export class Island {
             return {x: Math.round(m.x + (m.width - w) / 2), y: m.y + 3, w, h};
         }
         const h = this._height;
+        if (this._style === 'bar' && this._topBarHidden)
+            return {x: m.x, y: m.y, w: m.width, h};
         const [, natural] = this._content.get_preferred_width(h);
         const w = Math.round(natural + 2 * (this._px(PADDING) + this._shoulder));
         let y = m.y;
         if (this._style === 'pill') {
-            const panelH = Main.panel.visible ? Main.panel.height : 0;
+            const panelH = this._topBarHidden || !Main.layoutManager.panelBox.visible ? 0 : Main.panel.height;
             y = m.y + Math.max(panelH ? 0 : this._px(6), Math.round((panelH - h) / 2));
         }
         return {x: Math.round(m.x + (m.width - w) / 2), y, w, h};
@@ -462,7 +452,18 @@ export class Island {
             return;
         }
         if (this._style === 'bar') {
-            // The bar is the top bar itself (see _paintBar).
+            // With GNOME's top bar hidden the island draws the whole bar;
+            // otherwise the bar is the top bar itself (see _paintBar).
+            if (this._topBarHidden) {
+                cr.rectangle(0, 0, w, h);
+                cr.setSourceRGBA(...t.bg, t.alpha);
+                cr.fill();
+                if (this._on('island-glass') && this._on('island-glass-light')) {
+                    cr.rectangle(0, h - 1, w, 1);
+                    cr.setSourceRGBA(1, 1, 1, t.light ? 0.10 : 0.12);
+                    cr.fill();
+                }
+            }
             cr.$dispose();
             return;
         }
@@ -529,6 +530,7 @@ export class Island {
         });
         if (onClick)
             b.connect('clicked', () => onClick(b));
+        this._items.push(b);
         return b;
     }
 
@@ -563,7 +565,7 @@ export class Island {
         const c = this._content;
 
         // Leading: what's playing, or the focused app.
-        this._art = this._item(new St.Bin(), () => this._openMedia(), 'Now playing');
+        this._art = this._item(new St.Bin(), b => this._panels.toggle('media', b), 'Now playing');
         this._art.visible = false;
         c.add_child(this._art);
         this._appIcon = new St.Bin({y_align: Clutter.ActorAlign.CENTER, visible: false});
@@ -571,7 +573,7 @@ export class Island {
 
         // The clock.
         this._clockLabel = this._label('', 'font-weight: bold;');
-        this._clock = this._item(this._clockLabel, () => this._dateMenu?.menu.toggle(), 'Calendar');
+        this._clock = this._item(this._clockLabel, b => this._panels.toggle('calendar', b), 'Calendar');
         this._clock.visible = this._on('island-clock');
         c.add_child(this._clock);
 
@@ -622,7 +624,7 @@ export class Island {
             this._barActors.push(bar);
         }
         this._bars.connect('button-release-event', () => {
-            this._openMedia();
+            this._panels.toggle('media', this._art.visible ? this._art : this._bars);
             return Clutter.EVENT_STOP;
         });
         c.add_child(this._bars);
@@ -642,16 +644,16 @@ export class Island {
         c.add_child(this._usageLabel);
 
         // Control center, battery, bell, power.
-        if (this._on('island-control-center') && this._quick) {
+        if (this._on('island-control-center')) {
             c.add_child(this._item(this._icon('emblem-system-symbolic'),
-                () => this._quick.menu.toggle(), 'Control center'));
+                b => this._panels.toggle('control', b), 'Control center'));
         }
         this._batteryIcon = this._icon('battery-full-symbolic');
         this._batteryText = this._label('', `font-size: ${this._px(12)}px;`);
         const batteryBox = new St.BoxLayout({style: `spacing: ${this._px(3)}px;`});
         batteryBox.add_child(this._batteryIcon);
         batteryBox.add_child(this._batteryText);
-        this._batteryItem = this._item(batteryBox, () => this._quick?.menu.toggle(), 'Battery');
+        this._batteryItem = this._item(batteryBox, b => this._panels.toggle('battery', b), 'Battery');
         this._batteryItem.visible = false;
         c.add_child(this._batteryItem);
 
@@ -661,16 +663,16 @@ export class Island {
             this._bellCount = this._label('', `font-size: ${this._px(11)}px; font-weight: bold;`);
             bellBox.add_child(this._bellIcon);
             bellBox.add_child(this._bellCount);
-            c.add_child(this._item(bellBox, () => this._dateMenu?.menu.toggle(), 'Notifications'));
+            c.add_child(this._item(bellBox, b => this._panels.toggle('notifications', b), 'Notifications'));
             this._notifSettings.connectObject('changed::show-banners', () => this._syncBell(), this);
         }
         if (this._on('island-power'))
-            c.add_child(this._item(this._icon('system-shutdown-symbolic'), b => this._openPower(b), 'Power'));
+            c.add_child(this._item(this._icon('system-shutdown-symbolic'), b => this._panels.toggle('power', b), 'Power'));
 
         // Right-click: the island's own menu; a click on the line opens it.
         this._actor.connect('button-release-event', (_a, event) => {
             if (event.get_button() === Clutter.BUTTON_SECONDARY) {
-                this._openIslandMenu();
+                this._panels.toggle('menu', this._actor);
                 return Clutter.EVENT_STOP;
             }
             if (this._minimized) {
@@ -695,8 +697,6 @@ export class Island {
         const panelBox = Main.layoutManager.panelBox;
         if (panelBox && panelBox.get_parent() === ui)
             ui.set_child_above_sibling(this._actor, panelBox);
-
-        this._menuManager = new PopupMenu.PopupMenuManager(this._actor);
     }
 
     // GNOME's clock hides while the island shows the time; the calendar
@@ -711,15 +711,6 @@ export class Island {
             dm.container.connectObject('notify::visible', () => {
                 if (dm.container.visible && this._actor)
                     dm.container.hide();
-            }, this);
-        }
-        this._savedSource = dm.menu.sourceActor;
-        dm.menu.sourceActor = this._clock.visible ? this._clock : this._actor;
-        for (const menu of [dm.menu, this._quick?.menu].filter(Boolean)) {
-            menu.connectObject('open-state-changed', (_m, open) => {
-                this._menuOpen = open;
-                if (!open)
-                    this._scheduleHide();
             }, this);
         }
         this._indicator = dm._indicator ?? null;
@@ -879,116 +870,70 @@ export class Island {
         this._appIcon.visible = !!app;
     }
 
-    // ---- menus -------------------------------------------------------------------
-    _menu(source) {
-        for (const old of this._menus) {
-            if (old.isOpen)
-                old.close();
-        }
-        const menu = new PopupMenu.PopupMenu(source, 0.5, St.Side.TOP);
-        menu.actor.add_style_class_name('linhawk-island-menu');
-        Main.uiGroup.add_child(menu.actor);
-        menu.actor.hide();
-        this._menuManager.addMenu(menu);
-        this._menus.push(menu);
-        menu.connect('open-state-changed', (_m, open) => {
-            this._menuOpen = open;
-            if (open)
-                return;
-            this._timeout(0, () => {
-                const i = this._menus.indexOf(menu);
-                if (i >= 0 && !menu.isOpen) {
-                    this._menus.splice(i, 1);
-                    try {
-                        this._menuManager.removeMenu(menu);
-                    } catch (e) {
-                        // gone
-                    }
-                    menu.destroy();
-                }
-            });
+    // ---- panels, GNOME's top bar ---------------------------------------------------
+    // Called by the panel host: no auto-hide while a panel is open.
+    _onPanel(open) {
+        this._menuOpen = open;
+        if (open) {
+            this._hideId = this._clear(this._hideId);
+            if (this._minimized)
+                this._expandFromLine();
+        } else {
             this._scheduleHide();
-        });
-        return menu;
+        }
     }
 
-    _openIslandMenu() {
-        const menu = this._menu(this._actor);
-        if (this._quick)
-            menu.addAction('Control Center', () => this._quick.menu.open(BoxPointer.PopupAnimation.FULL));
-        if (this._dateMenu)
-            menu.addAction('Calendar and Notifications', () => this._dateMenu.menu.open(BoxPointer.PopupAnimation.FULL));
-        const dnd = new PopupMenu.PopupSwitchMenuItem('Do Not Disturb', !this._notifSettings.get_boolean('show-banners'));
-        dnd.connect('toggled', (_i, on) => this._notifSettings.set_boolean('show-banners', !on));
-        menu.addMenuItem(dnd);
-        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        menu.addAction('Island Settings…', () => this._ext?.openSettings?.('island'));
-        menu.open(BoxPointer.PopupAnimation.FULL);
+    // The island item under a point of the screen, if any.
+    _itemAt(x, y) {
+        for (const item of this._items) {
+            if (!item.mapped)
+                continue;
+            const [ix, iy] = item.get_transformed_position();
+            const [iw, ih] = item.get_transformed_size();
+            if (x >= ix && x < ix + iw && y >= iy && y < iy + ih)
+                return item;
+        }
+        return null;
     }
 
-    _openPower(source) {
-        const actions = SystemActions.getDefault();
-        const menu = this._menu(source);
-        const add = (label, icon, fn) => {
-            const item = new PopupMenu.PopupImageMenuItem(label, icon);
-            item.connect('activate', () => fn());
-            menu.addMenuItem(item);
-        };
-        add('Lock', 'system-lock-screen-symbolic', () => actions.activateLockScreen());
-        add('Suspend', 'media-playback-pause-symbolic', () => actions.activateSuspend());
-        add('Log Out…', 'system-log-out-symbolic', () => actions.activateLogout());
-        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        add('Restart…', 'system-reboot-symbolic', () => actions.activateRestart());
-        add('Power Off…', 'system-shutdown-symbolic', () => actions.activatePowerOff());
-        menu.open(BoxPointer.PopupAnimation.FULL);
-    }
-
-    _openMedia() {
-        const player = this._current;
-        if (!player)
+    // Like on Windows, the island is the top of the screen: GNOME's top bar
+    // is hidden and gives its room back to the windows. It comes back in the
+    // Activities overview.
+    _hideTopBar() {
+        const box = Main.layoutManager.panelBox;
+        if (!box)
             return;
-        const menu = this._menu(this._art.visible ? this._art : this._actor);
-        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
-        const box = new St.BoxLayout({style: 'spacing: 14px; padding: 6px 4px;'});
-        box.add_child(this._cover(player, 72));
-        const right = new St.BoxLayout({
-            ...vertical(),
-            y_align: Clutter.ActorAlign.CENTER,
-            style: 'spacing: 4px; min-width: 200px;',
-        });
-        const title = new St.Label({text: player.title || player.identity, style: 'font-weight: bold; font-size: 12pt;'});
-        const artist = new St.Label({text: player.artist, style: 'color: rgba(127, 127, 127, 1);'});
-        for (const l of [title, artist])
-            l.clutter_text.ellipsize = 3;
-        right.add_child(title);
-        right.add_child(artist);
-        const row = new St.BoxLayout({style: 'spacing: 10px; padding-top: 6px;'});
-        const button = (icon, fn) => {
-            const b = new St.Button({
-                style_class: 'button',
-                child: new St.Icon({icon_name: icon, icon_size: 16}),
-                style: 'border-radius: 99px; padding: 8px;',
-            });
-            b.connect('clicked', () => fn(b));
-            row.add_child(b);
-            return b;
-        };
-        button('media-skip-backward-symbolic', () => player.call('Previous'));
-        button(player.status === 'Playing' ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic', b => {
-            player.call('PlayPause');
-            b.child.icon_name = b.child.icon_name === 'media-playback-pause-symbolic'
-                ? 'media-playback-start-symbolic' : 'media-playback-pause-symbolic';
-        });
-        button('media-skip-forward-symbolic', () => player.call('Next'));
-        button('window-new-symbolic', () => {
-            player.raise();
-            menu.close();
-        });
-        right.add_child(row);
-        box.add_child(right);
-        item.add_child(box);
-        menu.addMenuItem(item);
-        menu.open(BoxPointer.PopupAnimation.FULL);
+        this._topBarHidden = true;
+        try {
+            Main.layoutManager.untrackChrome(box);
+        } catch (e) {
+            // not tracked
+        }
+        trackChrome(box, {affectsStruts: false, trackFullscreen: false});
+        box.hide();
+        box.connectObject('notify::visible', () => {
+            if (box.visible && this._topBarHidden && !Main.overview.visible)
+                box.hide();
+        }, this);
+        Main.overview.connectObject(
+            'showing', () => box.show(),
+            'hidden', () => box.hide(), this);
+    }
+
+    _restoreTopBar() {
+        if (!this._topBarHidden)
+            return;
+        this._topBarHidden = false;
+        const box = Main.layoutManager.panelBox;
+        box.disconnectObject(this);
+        Main.overview.disconnectObject(this);
+        try {
+            Main.layoutManager.untrackChrome(box);
+        } catch (e) {
+            // not tracked
+        }
+        trackChrome(box, {affectsStruts: true, trackFullscreen: true});
+        box.show();
     }
 
     // ---- hover, auto-hide --------------------------------------------------------

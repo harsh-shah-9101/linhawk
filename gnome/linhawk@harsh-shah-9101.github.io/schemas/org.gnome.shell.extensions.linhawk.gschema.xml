@@ -86,6 +86,8 @@
 
     <!-- Mac Island Dock: the island at the top (defaults = your Windhawk island) -->
     <key name="island-enabled" type="b"><default>true</default></key>
+    <key name="island-hide-top-bar" type="b"><default>true</default></key>
+    <key name="island-panel-size" type="i"><range min="70" max="150"/><default>100</default></key>
     <key name="island-style" type="s">
       <choices><choice value="notch"/><choice value="pill"/><choice value="bar"/></choices>
       <default>'notch'</default>

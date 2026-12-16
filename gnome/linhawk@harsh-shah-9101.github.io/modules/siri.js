@@ -419,15 +419,42 @@ const SiriPopup = GObject.registerClass({
             this.destroy();
             return false;
         }
-        this._entry.grab_key_focus();
-        this._refresh();
-        this._backdrop.ease({
-            opacity: 255, duration: Math.round(Math.max(120, this._introMs * 0.6)),
-            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        try {
+            this._entry.grab_key_focus();
+            this._refresh();
+            this._backdrop.ease({
+                opacity: 255, duration: Math.round(Math.max(120, this._introMs * 0.6)),
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            });
+            this._openedAt = GLib.get_monotonic_time();
+            this._animate();
+        } catch (e) {
+            if (this._grab) {
+                Main.popModal(this._grab);
+                this._grab = null;
+            }
+            throw e;
+        }
+        // Safety net: if the animation clock never ticks, show the bar and
+        // the results anyway.
+        this._safetyId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.max(200, this._introMs * 2.5), () => {
+            this._safetyId = 0;
+            if (!this._closing && this._pill.opacity < 255)
+                this._settle();
+            return GLib.SOURCE_REMOVE;
         });
-        this._openedAt = GLib.get_monotonic_time();
-        this._animate();
         return true;
+    }
+
+    _settle() {
+        this._intro = 1;
+        this._expand = 1;
+        this._panelShown = this._panel.height;
+        this._pill.opacity = 255;
+        this._panel.opacity = 255;
+        this._panel.translation_y = 0;
+        this._backdrop.opacity = 255;
+        this._canvas.queue_repaint();
     }
 
     close(then = null) {
@@ -450,11 +477,22 @@ const SiriPopup = GObject.registerClass({
             return;
         }
         this._animate();
+        // Safety net: gone even if the animation clock stops.
+        if (this._safetyId)
+            GLib.source_remove(this._safetyId);
+        this._safetyId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._outroMs + 400, () => {
+            this._safetyId = 0;
+            this.destroy();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _onDestroy() {
         this._timeline?.stop();
         this._timeline = null;
+        if (this._safetyId)
+            GLib.source_remove(this._safetyId);
+        this._safetyId = 0;
         if (this._refreshId)
             GLib.source_remove(this._refreshId);
         this._refreshId = 0;
@@ -473,6 +511,20 @@ const SiriPopup = GObject.registerClass({
     }
 
     _frame() {
+        try {
+            this._step();
+        } catch (e) {
+            // Never leave Siri stuck half open: jump to the end state.
+            console.error(`LinHawk Siri animation: ${e.message}\n${e.stack}`);
+            this._timeline?.stop();
+            if (this._closing)
+                this.destroy();
+            else
+                this._settle();
+        }
+    }
+
+    _step() {
         const now = GLib.get_monotonic_time();
         const dt = Math.min(0.05, (now - (this._lastFrame ?? now)) / 1e6);
         this._lastFrame = now;
@@ -1092,6 +1144,11 @@ export class Siri {
     }
 
     _onSuper() {
+        // A popup still fading out does not block a new one.
+        if (this._popup?._closing) {
+            this._popup.destroy();
+            this._popup = null;
+        }
         if (this._popup || this._launchpad) {
             this._popup?.close();
             this._launchpad?.close();
@@ -1111,9 +1168,24 @@ export class Siri {
             Main.overview.hide();
         if (this._settings.get_boolean('siri-files'))
             this.index.refresh();
-        this._popup = new SiriPopup(this, category);
-        if (!this._popup.open())
+        let popup = null;
+        try {
+            popup = new SiriPopup(this, category);
+            this._popup = popup;
+            if (!popup.open()) {
+                this._popup = null;
+                Main.notify('LinHawk Siri', 'Siri could not take the keyboard (another window or menu has it). Try again.');
+            }
+        } catch (e) {
+            console.error(`LinHawk Siri: ${e.message}\n${e.stack}`);
+            Main.notifyError('LinHawk: Siri could not open', `${e.message}\n${(e.stack ?? '').split('\n')[0]}`);
+            try {
+                popup?.destroy();
+            } catch (e2) {
+                // half built
+            }
             this._popup = null;
+        }
     }
 
     openLaunchpad() {
