@@ -18,7 +18,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {cssColor, parseColor} from '../lib/util.js';
+import {cssColor, parseColor, vertical} from '../lib/util.js';
 
 Gio._promisify(Gio.File.prototype, 'query_filesystem_info_async');
 
@@ -46,7 +46,7 @@ class DriveItem extends PopupMenu.PopupBaseMenuItem {
 
         const icon = new St.Icon({gicon, icon_size: 32, style_class: 'linhawk-disk-icon', y_align: Clutter.ActorAlign.CENTER});
         this.add_child(icon);
-        const box = new St.BoxLayout({vertical: true, x_expand: true, style_class: 'linhawk-disk-box'});
+        const box = new St.BoxLayout({...vertical(), x_expand: true, style_class: 'linhawk-disk-box'});
         box.add_child(new St.Label({text: name, style_class: 'linhawk-disk-name'}));
 
         this._track = new St.Widget({

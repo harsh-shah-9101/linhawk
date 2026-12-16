@@ -57,16 +57,16 @@
     },
     {
       "id": "island",
-      "name": "Dynamic Island",
+      "name": "Mac Island",
       "windhawk": "Mac Island Dock",
-      "description": "The clock becomes a Dynamic Island: notifications, what is playing, Do not disturb and the control center.",
+      "description": "A notch, island or bar at the top with the clock, battery, control center, power and what is playing; 9 themes, Liquid Glass and auto-hide to a line.",
       "icon": "view-pin-symbolic",
       "switch_key": "island-enabled",
       "prefixes": [
         "island"
       ],
       "page": "island",
-      "try_it": "Hover the clock in the top bar."
+      "try_it": "Move the mouse to the top centre of the screen."
     },
     {
       "id": "charging",

@@ -19,7 +19,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {accentColor} from '../lib/util.js';
+import {accentColor, vertical} from '../lib/util.js';
 
 const RING = 64;
 const MARGIN = 24;
@@ -44,7 +44,7 @@ class Card {
         this.ring.connect('repaint', () => this._drawRing());
         this.actor.add_child(this.ring);
 
-        const text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        const text = new St.BoxLayout({...vertical(), x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         this.title = new St.Label({
             text: isFiles ? 'Copying files' : `${app?.get_name() ?? 'App'} is working`,
             style_class: 'linhawk-fileop-title',

@@ -17,13 +17,13 @@ settings match one real Windhawk setup.
 | Wobbly Windows | Jelly windows while dragging (High preset: stiffness 3, drag 92, move factor 20) |
 | Alt+Tab Flip 3D | 3D switcher: iTab (floor + reflections), Cover Flow, Flip 3D |
 | macOS Style Dock + Taskbar Dock Animation | Floating dock: Files first, squircle icon tiles, Trash with divider, macOS border, magnification 130 %, bounce, mac / Windows 11 indicators, tooltips with a tail, hybrid auto-hide, own Dock Theme settings page |
-| Mac Island Dock | Dynamic Island in the top bar: clock, unread notifications, what is playing (any MPRIS player), Do not disturb, control center; pill / notch / glass styles; own Island settings page |
+| Mac Island Dock | Mac Island at the top: date and time, battery, control center, power menu, what is playing (any MPRIS player), bell, CPU / RAM / network; Notch / Island / Bar styles; Black, Graphite, Light, Accent, Glass, Auto, Auto inverted, Custom and Vice themes; Liquid Glass; auto-hide to a line; own Island settings page |
 | Charging Animation | The desktop bends like water (GPU refraction ripple / linear wave, as in the Windows mod) or edge glow / energy fill, plus the Fluent Minimal battery card |
 | Monitor Rounded Edges | 10 px rounded screen corners with a 1 px hairline |
 | Translucent Windows | 97 % focused / 88 % other windows (no blur, see below) |
 | Mac Magnifying Cursor | Shake the mouse and the pointer grows to 400 % |
 | Modern Run Dialog | Super+R opens a restyled run dialog |
-| Siri Plus Launchpad | Super opens a Siri-style glass search bar with a wave orb: apps, files, actions, Settings pages, calculator, clipboard history; full-screen Launchpad grid |
+| Siri Plus Launchpad | Super opens Original Siri with the Siri theme: the orb pops in as a zoomed circle, stretches into the glass bar with a bounce and the results box springs open; chrome ring, glass selection; apps, files, actions, Settings pages, calculator, clipboard history; full-screen Launchpad grid |
 | Windows 11 Notification Center Styler | Glass notification, calendar and quick-settings panels that open with a spring |
 | File Operation Styler | A progress card with a ring and time left while Files copies or moves |
 | Enhanced Disk Usage | Top-bar disk menu with the mod's green/red gradient usage bars |
@@ -111,11 +111,15 @@ opaque background (35 %) instead of Windows' 15 % + blur.
 - **Hover the dock.** The icons magnify under the pointer. Click an app to
   launch it (it bounces), click the focused app to minimize it, middle-click
   to open a new window, and right-click for the window list and pin/quit.
-- **Look at the top bar.** The island has taken the clock's place; a red
-  badge counts unread notifications. Hover it for the date, Do not disturb
-  and the control center; click it for the calendar.
+- **Look at the top of the screen.** A notch shows the date and time, the
+  control center, the battery and the power button, and takes the clock's
+  place. After 5 seconds away it shrinks to a thin line; move the mouse to
+  the top centre (or click the line) and it springs back. Click the time for
+  the calendar, the gear for the control center, the power button for lock /
+  suspend / restart / power off, and right-click for Island Settings.
 - **Play music** in Spotify, Firefox or Rhythmbox. The island shows the cover
-  and dancing bars. Hover it for the title and the play controls.
+  and dancing bars. Hover it for the title and the play controls; click the
+  cover for the player card.
 - **Plug the charger in or out**, or open the settings and press
   *Charging → Preview*.
 - **Shake the mouse** quickly left and right. The pointer grows.

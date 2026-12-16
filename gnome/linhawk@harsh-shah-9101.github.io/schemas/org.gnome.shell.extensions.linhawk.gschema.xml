@@ -84,24 +84,57 @@
     <key name="dock-tooltip-radius" type="i"><range min="0" max="50"/><default>50</default></key>
     <key name="dock-tooltip-font" type="i"><range min="8" max="32"/><default>14</default></key>
 
-    <!-- Mac Island Dock: the Dynamic Island at the top -->
+    <!-- Mac Island Dock: the island at the top (defaults = your Windhawk island) -->
     <key name="island-enabled" type="b"><default>true</default></key>
-    <key name="island-replace-clock" type="b"><default>true</default></key>
-    <key name="island-expand-on-hover" type="b"><default>true</default></key>
-    <key name="island-show-media" type="b"><default>true</default></key>
-    <key name="island-show-notifications" type="b"><default>true</default></key>
-    <key name="island-show-app" type="b"><default>false</default></key>
-    <key name="island-control-center" type="b"><default>true</default></key>
     <key name="island-style" type="s">
-      <choices><choice value="pill"/><choice value="notch"/><choice value="glass"/></choices>
-      <default>'pill'</default>
+      <choices><choice value="notch"/><choice value="pill"/><choice value="bar"/></choices>
+      <default>'notch'</default>
     </key>
-    <key name="island-color" type="s"><default>'#000000'</default></key>
-    <key name="island-text-color" type="s"><default>'#FFFFFF'</default></key>
-    <key name="island-opacity" type="i"><range min="10" max="100"/><default>100</default></key>
-    <key name="island-height" type="i"><range min="18" max="40"/><default>26</default></key>
-    <key name="island-corner-radius" type="i"><range min="0" max="50"/><default>50</default></key>
+    <key name="island-theme" type="s">
+      <choices><choice value="black"/><choice value="graphite"/><choice value="light"/><choice value="accent"/><choice value="glass"/><choice value="auto"/><choice value="autoinverted"/><choice value="custom"/><choice value="vice"/></choices>
+      <default>'auto'</default>
+    </key>
+    <key name="island-custom-background" type="s"><default>'#1C1C1E'</default></key>
+    <key name="island-custom-text" type="s"><default>'#FFFFFF'</default></key>
+    <key name="island-size" type="i"><range min="60" max="160"/><default>115</default></key>
+    <key name="island-opacity" type="i"><range min="30" max="100"/><default>90</default></key>
+    <key name="island-notch-curve" type="i"><range min="0" max="200"/><default>95</default></key>
+    <key name="island-glass" type="b"><default>true</default></key>
+    <key name="island-glass-light" type="b"><default>true</default></key>
+    <key name="island-glass-translucent" type="b"><default>true</default></key>
     <key name="island-speed" type="i"><range min="25" max="300"/><default>125</default></key>
+    <key name="island-expand-on-hover" type="b"><default>true</default></key>
+    <key name="island-autohide" type="b"><default>true</default></key>
+    <key name="island-autohide-delay" type="i"><range min="0" max="300"/><default>50</default></key>
+    <key name="island-line-opacity" type="i"><range min="0" max="100"/><default>30</default></key>
+    <!-- Clock -->
+    <key name="island-clock" type="b"><default>true</default></key>
+    <key name="island-clock-seconds" type="b"><default>false</default></key>
+    <key name="island-clock-weekday" type="b"><default>false</default></key>
+    <key name="island-clock-date" type="b"><default>true</default></key>
+    <key name="island-clock-year" type="b"><default>false</default></key>
+    <key name="island-clock-format" type="s">
+      <choices><choice value="system"/><choice value="12h"/><choice value="24h"/></choices>
+      <default>'system'</default>
+    </key>
+    <key name="island-date-order" type="s">
+      <choices><choice value="monthday"/><choice value="daymonth"/></choices>
+      <default>'monthday'</default>
+    </key>
+    <!-- What the island shows -->
+    <key name="island-control-center" type="b"><default>true</default></key>
+    <key name="island-battery" type="b"><default>true</default></key>
+    <key name="island-battery-percent" type="b"><default>true</default></key>
+    <key name="island-battery-charge-color" type="b"><default>true</default></key>
+    <key name="island-bell" type="b"><default>false</default></key>
+    <key name="island-media" type="b"><default>true</default></key>
+    <key name="island-media-title" type="b"><default>false</default></key>
+    <key name="island-media-buttons" type="b"><default>false</default></key>
+    <key name="island-power" type="b"><default>true</default></key>
+    <key name="island-focused-app" type="b"><default>false</default></key>
+    <key name="island-cpu" type="b"><default>false</default></key>
+    <key name="island-ram" type="b"><default>false</default></key>
+    <key name="island-net-speed" type="b"><default>false</default></key>
 
     <!-- Charging Animation (values from the Windhawk mod's settings) -->
     <key name="charging-enabled" type="b"><default>true</default></key>
@@ -189,6 +222,16 @@
     <key name="siri-enabled" type="b"><default>true</default></key>
     <key name="siri-super-key" type="b"><default>true</default></key>
     <key name="siri-pill-width" type="i"><range min="320" max="1200"/><default>560</default></key>
+    <key name="siri-pill-height" type="i"><range min="40" max="160"/><default>96</default></key>
+    <key name="siri-circle-zoom" type="i"><range min="0" max="60"/><default>25</default></key>
+    <key name="siri-bounce" type="i"><range min="0" max="100"/><default>50</default></key>
+    <key name="siri-panel-bounce" type="i"><range min="0" max="100"/><default>30</default></key>
+    <key name="siri-orb-style" type="s">
+      <choices><choice value="wave"/><choice value="glow"/><choice value="none"/></choices>
+      <default>'wave'</default>
+    </key>
+    <key name="siri-chrome-ring" type="b"><default>true</default></key>
+    <key name="siri-blur" type="i"><range min="0" max="100"/><default>60</default></key>
     <key name="siri-panel-width" type="i"><range min="360" max="1400"/><default>680</default></key>
     <key name="siri-intro-ms" type="i"><range min="0" max="2000"/><default>520</default></key>
     <key name="siri-outro-ms" type="i"><range min="0" max="2000"/><default>420</default></key>

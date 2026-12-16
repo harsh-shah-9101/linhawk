@@ -4,6 +4,7 @@
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
+import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 /**
@@ -137,4 +138,22 @@ export function onKeyPress(actor, handler) {
 export function fold(text, ignoreAccents = true) {
     const s = String(text ?? '').toLowerCase();
     return ignoreAccents ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s;
+}
+
+let _orientation = null;
+
+/**
+ * Constructor params for a vertical St.BoxLayout: GNOME 48 added
+ * `orientation` and GNOME 50 removed `vertical`.
+ */
+export function vertical() {
+    if (_orientation === null) {
+        try {
+            new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL}).destroy();
+            _orientation = true;
+        } catch (e) {
+            _orientation = false;
+        }
+    }
+    return _orientation ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
 }

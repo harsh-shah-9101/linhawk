@@ -190,25 +190,76 @@ export default class LinHawkPreferences extends ExtensionPreferences {
         ]);
 
         const island = page(window, 'island', 'Island', 'view-pin-symbolic');
-        group(island, 'Dynamic Island', 'The island in the middle of the top bar: clock, notifications, ' +
-            'what is playing and the control center. Click it for the calendar, right-click it for these settings.', [
+        group(island, 'Mac Island', 'The island at the top of the screen takes the clock\'s place. Click the time ' +
+            'for the calendar and notifications, the cover for what is playing, the gear for the control center. ' +
+            'Right-click it for these settings.', [
             switchRow(s, 'island-enabled', 'Enable'),
-            switchRow(s, 'island-replace-clock', 'Replace the clock', 'Off: the island only shows next to the clock while music plays'),
-            switchRow(s, 'island-expand-on-hover', 'Open on hover'),
-            switchRow(s, 'island-show-media', 'Show what is playing'),
-            switchRow(s, 'island-show-notifications', 'Show the unread notifications count'),
-            switchRow(s, 'island-show-app', 'Show the focused app icon'),
-            switchRow(s, 'island-control-center', 'Control center button'),
-        ]);
-        group(island, 'Look', '', [
-            comboRow(s, 'island-style', 'Style',
-                [['pill', 'Pill (Dynamic Island)'], ['notch', 'Notch (hangs from the top)'], ['glass', 'Glass']]),
-            colorRow(s, 'island-color', 'Colour'),
-            colorRow(s, 'island-text-color', 'Text colour'),
-            spinRow(s, 'island-opacity', 'Opacity (%)', 10, 100),
-            spinRow(s, 'island-height', 'Height (px)', 18, 40),
-            spinRow(s, 'island-corner-radius', 'Corner radius (% of the height)', 0, 50),
+            comboRow(s, 'island-style', 'Style', [
+                ['notch', 'Notch (hangs from the top edge)'],
+                ['pill', 'Island (floating pill)'],
+                ['bar', 'Bar (the whole top bar)'],
+            ]),
+            switchRow(s, 'island-expand-on-hover', 'Open on hover', 'Springs open with the title and controls while music plays'),
             spinRow(s, 'island-speed', 'Animation speed (%)', 25, 300, 5),
+        ]);
+        group(island, 'Theme', '', [
+            comboRow(s, 'island-theme', 'Theme', [
+                ['black', 'Black'],
+                ['graphite', 'Graphite'],
+                ['light', 'Light'],
+                ['accent', 'Accent colour'],
+                ['glass', 'Glass'],
+                ['auto', 'Auto (follows dark / light)'],
+                ['autoinverted', 'Auto inverted'],
+                ['custom', 'Custom'],
+                ['vice', 'Vice (neon line)'],
+            ]),
+            colorRow(s, 'island-custom-background', 'Custom background', 'Used by the Custom theme'),
+            colorRow(s, 'island-custom-text', 'Custom text', 'Used by the Custom theme'),
+            spinRow(s, 'island-size', 'Size (%)', 60, 160, 5),
+            spinRow(s, 'island-opacity', 'Opacity (%)', 30, 100),
+            spinRow(s, 'island-notch-curve', 'Notch curve (%)', 0, 200, 5, 'How far the notch flares into the top edge'),
+        ]);
+        group(island, 'Liquid Glass', '', [
+            switchRow(s, 'island-glass', 'Liquid Glass'),
+            switchRow(s, 'island-glass-light', 'Glass light', 'A sheen from the top and a lit edge'),
+            switchRow(s, 'island-glass-translucent', 'Translucent'),
+        ]);
+        group(island, 'Auto-hide', 'Shrinks to a thin line while the mouse is away. Move to the top or click the line to open it.', [
+            switchRow(s, 'island-autohide', 'Auto-hide'),
+            spinRow(s, 'island-autohide-delay', 'Delay (tenths of a second)', 0, 300, 5),
+            spinRow(s, 'island-line-opacity', 'Line opacity (%)', 0, 100, 5),
+        ]);
+        group(island, 'Clock', '', [
+            switchRow(s, 'island-clock', 'Show the clock', 'Off: GNOME keeps its own clock'),
+            comboRow(s, 'island-clock-format', 'Format', [
+                ['system', 'Like the system'],
+                ['12h', '12-hour'],
+                ['24h', '24-hour'],
+            ]),
+            switchRow(s, 'island-clock-seconds', 'Seconds'),
+            switchRow(s, 'island-clock-weekday', 'Weekday'),
+            switchRow(s, 'island-clock-date', 'Date'),
+            switchRow(s, 'island-clock-year', 'Year'),
+            comboRow(s, 'island-date-order', 'Date order', [
+                ['monthday', 'Month day (Dec 16)'],
+                ['daymonth', 'Day month (16 Dec)'],
+            ]),
+        ]);
+        group(island, 'Items', '', [
+            switchRow(s, 'island-control-center', 'Control center'),
+            switchRow(s, 'island-battery', 'Battery'),
+            switchRow(s, 'island-battery-percent', 'Battery percentage'),
+            switchRow(s, 'island-battery-charge-color', 'Green while charging'),
+            switchRow(s, 'island-bell', 'Notifications bell'),
+            switchRow(s, 'island-power', 'Power button'),
+            switchRow(s, 'island-media', 'What is playing'),
+            switchRow(s, 'island-media-title', 'Always show the title'),
+            switchRow(s, 'island-media-buttons', 'Always show the media buttons'),
+            switchRow(s, 'island-focused-app', 'Focused app icon'),
+            switchRow(s, 'island-cpu', 'CPU usage'),
+            switchRow(s, 'island-ram', 'RAM usage'),
+            switchRow(s, 'island-net-speed', 'Network speed'),
         ]);
 
         const desktop = page(window, 'desktop', 'Desktop', 'video-display-symbolic');
@@ -290,15 +341,24 @@ export default class LinHawkPreferences extends ExtensionPreferences {
             switchRow(s, 'siri-clipboard', 'Clipboard history', 'Kept in memory only, never written to disk'),
             spinRow(s, 'siri-clipboard-size', 'Clipboard items', 5, 200),
         ]);
-        group(siri, 'Look', '', [
+        group(siri, 'Look', 'Like your Windows Siri: the Siri theme, a 560 x 96 bar, a 680 px results box.', [
             spinRow(s, 'siri-pill-width', 'Bar width (px)', 320, 1200, 10),
-            spinRow(s, 'siri-panel-width', 'Results width (px)', 360, 1400, 10),
-            spinRow(s, 'siri-transparency', 'Opacity (%)', 20, 100),
-            spinRow(s, 'siri-corner-radius', 'Corner radius (px)', 0, 60),
+            spinRow(s, 'siri-pill-height', 'Bar height (px)', 40, 160, 2),
+            spinRow(s, 'siri-panel-width', 'Results box width (px)', 360, 1400, 10),
+            spinRow(s, 'siri-corner-radius', 'Results box corner radius (px)', 0, 60),
+            spinRow(s, 'siri-transparency', 'Glass transparency (%)', 20, 100, 5, '80 = the Siri glass as designed, 100 = clear'),
             switchRow(s, 'siri-blur-background', 'Blur the desktop behind'),
-            spinRow(s, 'siri-intro-ms', 'Open animation (ms)', 0, 2000, 10),
-            spinRow(s, 'siri-outro-ms', 'Close animation (ms)', 0, 2000, 10),
+            spinRow(s, 'siri-blur', 'Blur (%)', 0, 100, 5),
+            switchRow(s, 'siri-chrome-ring', 'Chrome ring on the button', 'Two light spots travel round it'),
             spinRow(s, 'siri-icon-size', 'Launchpad icon size (px)', 32, 128),
+        ]);
+        group(siri, 'Animation', '', [
+            comboRow(s, 'siri-orb-style', 'Circle animation', [['wave', 'Wave (Siri orb)'], ['glow', 'Glow'], ['none', 'None']]),
+            spinRow(s, 'siri-circle-zoom', 'Circle zoom when opening (%)', 0, 60),
+            spinRow(s, 'siri-bounce', 'Bar bounce (%)', 0, 100, 5),
+            spinRow(s, 'siri-panel-bounce', 'Results box bounce (%)', 0, 100, 5),
+            spinRow(s, 'siri-intro-ms', 'Opening duration (ms)', 0, 2000, 20),
+            spinRow(s, 'siri-outro-ms', 'Closing duration (ms)', 0, 2000, 20),
         ]);
 
         const extras = page(window, 'extras', 'Extras', 'preferences-other-symbolic');

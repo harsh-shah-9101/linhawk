@@ -32,7 +32,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {accentColor, parseColor} from '../lib/util.js';
+import {accentColor, parseColor, vertical} from '../lib/util.js';
 
 const UPOWER = 'org.freedesktop.UPower';
 
@@ -623,7 +623,7 @@ export class Charging {
         tileBox.set_child(glyph);
         card.add_child(tileBox);
 
-        const text = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
+        const text = new St.BoxLayout({...vertical(), y_align: Clutter.ActorAlign.CENTER});
         const title = new St.Label({
             text: this._titleText(),
             style: `font-size: ${titlePx}px; font-weight: 600; color: ${theme.title};`,

@@ -6,6 +6,7 @@
 
 import GLib from 'gi://GLib';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {WindowAnimations} from './modules/windowAnimations.js';
 import {Wobbly} from './modules/wobbly.js';
@@ -85,13 +86,21 @@ export default class LinHawkExtension extends Extension {
     _start(module) {
         if (module.enabledKey && !this._settings.get_boolean(module.enabledKey))
             return;
+        let instance = null;
         try {
-            const instance = new module.Class(this._settings, this);
+            instance = new module.Class(this._settings, this);
             instance.enable();
             this._running.set(module.name, instance);
         } catch (e) {
             console.error(`LinHawk: module ${module.name} failed to start: ${e.message}\n${e.stack}`);
-            this._stop(module);
+            // Clean up what it built before failing, and say so on screen.
+            try {
+                instance?.disable();
+            } catch (e2) {
+                // half built
+            }
+            const where = (e.stack ?? '').split('\n')[0].replace(/^.*\/(modules|lib)\//, '$1/');
+            Main.notifyError(`LinHawk: “${module.name}” could not start`, `${e.message}\n${where}`);
         }
     }
 

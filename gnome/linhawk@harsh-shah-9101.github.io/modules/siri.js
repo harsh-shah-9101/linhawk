@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Port of "Siri Plus Launchpad" (core): press Super and a Siri-style glass
-// pill springs open with a living wave orb. Type to search apps, actions,
-// Settings pages, folders and files at once, or pick a category:
+// Port of "Siri Plus Launchpad" (core, the "Original Siri" mode with the
+// Siri theme, as set on your Windows laptop): press Super and a circle with
+// the living Siri orb pops in a little larger than the bar (circle zoom),
+// settles, then stretches into the glass bar with a bounce; the results box
+// springs open under it. Closing sucks the bar back into the circle.
+// Type to search apps, actions, Settings pages, folders and files at once,
+// or pick a category:
 //   Ctrl+1 Applications   Ctrl+2 Files   Ctrl+3 Actions   Ctrl+4 Clipboard
 // A calculation shows its result first (Enter copies it). Accents don't
 // matter. Empty search shows your most used apps and the categories.
 // "Launchpad" (an action, or the dock's apps button) opens a full-screen
 // app grid with a zoom animation.
+//
+// The glass, its sheen and rim, the shadow, the orb and the timings are the
+// mod's own (DrawThemedShapeBody, DrawSiriWaveOrb, PillIntroScale, ...),
+// drawn with cairo so the round shapes have no square shadow behind them.
 //
 // Not ported (need cloud AI keys or Windows services): voice, Hey Siri,
 // chat, weather, phone link, the drop shelf.
@@ -22,7 +30,7 @@ import Cairo from 'cairo';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {fold, onKeyPress} from '../lib/util.js';
+import {fold, onKeyPress, vertical} from '../lib/util.js';
 import {
     actions, calculate, ClipboardHistory, FileIndex, fileIcon, folders,
     installedApps, openUri, recentApps, score,
@@ -35,13 +43,26 @@ const CATEGORIES = [
     {id: 'clipboard', title: 'Clipboard', icon: 'edit-paste-symbolic', key: Clutter.KEY_4},
 ];
 
-const PILL_HEIGHT = 72;
-const ORB = 52;
-const ORB_COLORS = [[0.18, 0.42, 1], [0.71, 0.29, 1], [1, 0.29, 0.55]];
+// The mod's layout (kSiriGap, kSiriPad) and intro split (kIntroCircle).
+const GAP = 10;
+const PAD = 14;
+const INTRO_CIRCLE = 0.45;
+const MARGIN = 26;           // room around the shapes for their shadow
+const RING = 40;             // the chrome ring button
+
+// ---- the mod's curves -------------------------------------------------
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => 1 - (1 - clamp(t)) ** 3;               // cubic ease-out
+function backOut(t, c1) {                                  // BackOutK
+    t = clamp(t);
+    const c3 = c1 + 1, u = t - 1;
+    return 1 + c3 * u * u * u + c1 * u * u;
+}
 
 function addBlur(actor, radius) {
     try {
-        const blur = new Shell.BlurEffect({mode: Shell.BlurMode.BACKGROUND, brightness: 0.8});
+        const blur = new Shell.BlurEffect({mode: Shell.BlurMode.BACKGROUND, brightness: 0.9});
         if ('radius' in blur)
             blur.radius = radius;
         else
@@ -52,61 +73,196 @@ function addBlur(actor, radius) {
     }
 }
 
-// ---- the wave orb ----------------------------------------------------
-function createOrb() {
-    const orb = new St.DrawingArea({width: ORB, height: ORB, style_class: 'linhawk-siri-orb', y_align: Clutter.ActorAlign.CENTER});
-    orb._energy = 0.35;
-    orb.connect('repaint', () => {
-        const cr = orb.get_context();
+function roundRect(cr, x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    cr.newSubPath();
+    cr.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
+    cr.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
+    cr.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
+    cr.arc(x + r, y + r, r, Math.PI, 3 * Math.PI / 2);
+    cr.closePath();
+}
+
+// A soft drop shadow drawn only outside the shape, so the glass stays clean
+// (DrawThemeShadow: strength 0.18, spread 10, down 4).
+function drawShadow(cr, W, H, x, y, w, h, r, strength = 0.18, spread = 12, dy = 4) {
+    cr.save();
+    cr.newPath();
+    cr.rectangle(0, 0, W, H);
+    roundRect(cr, x, y, w, h, r);
+    cr.setFillRule(Cairo.FillRule.EVEN_ODD);
+    cr.clip();
+    cr.setFillRule(Cairo.FillRule.WINDING);
+    for (let i = spread; i >= 1; i--) {
+        const k = 1 - i / (spread + 1);
+        roundRect(cr, x - i, y - i + dy, w + 2 * i, h + 2 * i, r + i);
+        cr.setSourceRGBA(0, 0, 0, strength * k * k * 0.32);
+        cr.fill();
+    }
+    cr.restore();
+}
+
+// The Siri theme's glass (DrawThemedShapeBody, Theme::Siri): a dark smoky
+// body that thins out downwards, a sheen on top, light bouncing back along
+// the bottom, the glass's thickness inside the edge and a soft rim.
+function drawSiriGlass(cr, x, y, w, h, r, transparency) {
+    if (w < 1 || h < 1)
+        return;
+    const density = clamp((100 - transparency) / 20, 0, 2.5);
+    cr.save();
+    roundRect(cr, x, y, w, h, r);
+    cr.clip();
+    const body = new Cairo.LinearGradient(0, y, 0, y + h);
+    body.addColorStopRGBA(0, 0.05, 0.05, 0.06, Math.min(1, 0.80 * density));
+    body.addColorStopRGBA(0.55, 0.11, 0.11, 0.13, Math.min(1, 0.54 * density));
+    body.addColorStopRGBA(1, 0.30, 0.29, 0.34, Math.min(1, 0.26 * density));
+    cr.setSource(body);
+    cr.paint();
+
+    const sheenH = Math.min(h * 0.42, 34);
+    const sheen = new Cairo.LinearGradient(0, y, 0, y + sheenH);
+    sheen.addColorStopRGBA(0, 1, 1, 1, 0.18);
+    sheen.addColorStopRGBA(0.45, 1, 1, 1, 0.05);
+    sheen.addColorStopRGBA(1, 1, 1, 1, 0);
+    cr.setSource(sheen);
+    cr.rectangle(x, y, w, sheenH);
+    cr.fill();
+
+    const bounceH = Math.min(h * 0.30, 22);
+    const bounce = new Cairo.LinearGradient(0, y + h - bounceH, 0, y + h);
+    bounce.addColorStopRGBA(0, 0.85, 0.88, 1, 0);
+    bounce.addColorStopRGBA(1, 0.85, 0.88, 1, 0.09);
+    cr.setSource(bounce);
+    cr.rectangle(x, y + h - bounceH, w, bounceH);
+    cr.fill();
+
+    const tw = 3.5, ti = tw / 2 + 1.2;
+    roundRect(cr, x + ti, y + ti, w - 2 * ti, h - 2 * ti, Math.max(0, r - ti));
+    cr.setLineWidth(tw);
+    cr.setSourceRGBA(1, 1, 1, 0.09);
+    cr.stroke();
+    cr.restore();
+
+    const rim = new Cairo.LinearGradient(0, y, 0, y + h);
+    for (const [o, g, a] of [[0, 0.83, 0.44], [0.1, 0.25, 0.31], [0.25, 0.25, 0.38], [0.5, 0.13, 0.44],
+        [0.75, 0.25, 0.56], [0.9, 0.25, 0.56], [1, 0.76, 0.44]])
+        rim.addColorStopRGBA(o, g, g, g, a);
+    roundRect(cr, x + 0.5, y + 0.5, w - 1, h - 1, Math.max(0, r - 0.5));
+    cr.setLineWidth(1);
+    cr.setSource(rim);
+    cr.stroke();
+}
+
+// DrawSiriWaveOrb: colour blobs (blue, orange, cyan, pink, a white lens)
+// drifting and breathing inside a dark sphere.
+const BLOBS = [
+    [0.05, 0.38, 0.95, 0.00, 0.30, 1.00, 0.42, 0.9, 0.5, 0.85],
+    [1.00, 0.55, 0.22, -0.42, 0.04, 0.80, 0.34, 1.2, 0.0, 0.95],
+    [0.38, 0.86, 1.00, 0.40, -0.06, 0.85, 0.38, 1.0, 2.0, 0.95],
+    [1.00, 0.52, 0.91, 0.10, 0.14, 0.60, 0.28, 1.6, 4.0, 0.80],
+    [1.00, 0.96, 0.99, 0.00, 0.18, 0.70, 0.26, 1.9, 1.0, 1.00],
+];
+
+function drawWaveOrb(cr, cx, cy, R, envelope, t) {
+    if (R < 2 || envelope <= 0.001)
+        return;
+    cr.save();
+    cr.arc(cx, cy, R, 0, 2 * Math.PI);
+    cr.clip();
+    cr.pushGroup();
+    cr.setSourceRGBA(0.02, 0.02, 0.035, 1);
+    cr.paint();
+    cr.setOperator(Cairo.Operator.OVER);
+    for (const [r, g, b, bx, by, brx, bry, speed, phase, alpha] of BLOBS) {
+        const w = t * speed + phase;
+        const px = cx + R * (bx + 0.14 * Math.sin(w * 1.3));
+        const py = cy + R * (by + 0.10 * Math.sin(w * 1.7 + 1));
+        const breathe = 1 + 0.12 * Math.sin(w * 2.1);
+        const rx = R * brx * breathe, ry = R * bry * (2 - breathe);
+        cr.save();
+        cr.translate(px, py);
+        cr.rotate(0.30 * Math.sin(w * 1.1));
+        cr.scale(rx, ry);
+        const grad = new Cairo.RadialGradient(0, 0, 0, 0, 0, 1);
+        grad.addColorStopRGBA(0, r, g, b, alpha);
+        grad.addColorStopRGBA(0.5, r, g, b, 0.55 * alpha);
+        grad.addColorStopRGBA(1, r, g, b, 0);
+        cr.setSource(grad);
+        cr.arc(0, 0, 1, 0, 2 * Math.PI);
+        cr.fill();
+        cr.restore();
+    }
+    cr.popGroupToSource();
+    cr.paintWithAlpha(envelope);
+    cr.restore();
+}
+
+// The "glow" circle: four colours orbiting a soft luminous core.
+function drawGlowOrb(cr, cx, cy, size, alpha, t) {
+    if (size < 4 || alpha <= 0.001)
+        return;
+    const radius = size * 0.29;
+    t *= 2.8;
+    for (const [r, g, b, phase] of [[0.10, 0.55, 1, 0], [0.48, 0.20, 1, 1.57], [1, 0.20, 0.62, 3.14], [0.10, 0.88, 0.78, 4.71]]) {
+        const a = t + phase, orbit = size * 0.13;
+        const x = cx + Math.cos(a) * orbit, y = cy + Math.sin(a * 1.17) * orbit;
+        const grad = new Cairo.RadialGradient(x, y, 0, x, y, radius);
+        grad.addColorStopRGBA(0, r, g, b, 0.92 * alpha);
+        grad.addColorStopRGBA(0.55, r, g, b, 0.52 * alpha);
+        grad.addColorStopRGBA(1, r, g, b, 0);
+        cr.setSource(grad);
+        cr.arc(x, y, radius, 0, 2 * Math.PI);
+        cr.fill();
+    }
+    cr.setSourceRGBA(0.88, 0.94, 1, 0.72 * alpha);
+    cr.arc(cx, cy, size * 0.10, 0, 2 * Math.PI);
+    cr.fill();
+}
+
+// DrawChromeRing: a polished metal ring with two light spots travelling
+// round it (white, a touch of blue then amber at their rim).
+function createChromeRing(size) {
+    const area = new St.DrawingArea({width: size, height: size, reactive: false});
+    area.connect('repaint', () => {
+        const cr = area.get_context();
         try {
-            const [w, h] = orb.get_surface_size();
-            const t = GLib.get_monotonic_time() / 1e6;
-            const r = Math.min(w, h) / 2;
-            cr.arc(w / 2, h / 2, r - 1, 0, 2 * Math.PI);
-            cr.clip();
-            const bg = new Cairo.RadialGradient(w / 2, h / 2, 0, w / 2, h / 2, r);
-            bg.addColorStopRGBA(0, 0.08, 0.08, 0.12, 1);
-            bg.addColorStopRGBA(1, 0.02, 0.02, 0.04, 1);
-            cr.setSource(bg);
-            cr.paint();
-            cr.setOperator(Cairo.Operator.ADD);
-            ORB_COLORS.forEach(([cr0, cg, cb], i) => {
-                const amp = h * (0.08 + 0.22 * orb._energy) * (1 - i * 0.18);
-                const freq = 1.6 + i * 0.55;
-                const phase = t * (2.2 + i * 0.9) + i * 2.1;
-                cr.moveTo(0, h / 2);
-                for (let x = 0; x <= w; x += 2) {
-                    const u = x / w;
-                    const env = Math.sin(Math.PI * u);
-                    cr.lineTo(x, h / 2 + Math.sin(u * Math.PI * 2 * freq + phase) * amp * env);
-                }
-                for (let x = w; x >= 0; x -= 2) {
-                    const u = x / w;
-                    const env = Math.sin(Math.PI * u);
-                    cr.lineTo(x, h / 2 - Math.sin(u * Math.PI * 2 * freq + phase * 1.1) * amp * env * 0.6);
-                }
-                cr.closePath();
-                cr.setSourceRGBA(cr0, cg, cb, 0.55);
-                cr.fill();
-            });
-            const glow = new Cairo.RadialGradient(w / 2, h / 2, 0, w / 2, h / 2, r * 0.6);
-            glow.addColorStopRGBA(0, 1, 1, 1, 0.18 + 0.25 * orb._energy);
-            glow.addColorStopRGBA(1, 1, 1, 1, 0);
-            cr.setSource(glow);
-            cr.paint();
+            const [w, h] = area.get_surface_size();
+            const c = w / 2, cy = h / 2;
+            const lw = 1.6, R = Math.min(w, h) / 2 - lw / 2 - 1.3;
+            cr.setLineWidth(1);
+            cr.setSourceRGBA(0, 0, 0, 0.22);
+            cr.arc(c, cy, R + lw * 0.5, 0, 2 * Math.PI);
+            cr.stroke();
+            cr.setLineWidth(lw);
+            cr.setSourceRGBA(1, 1, 1, 0.16);
+            cr.arc(c, cy, R, 0, 2 * Math.PI);
+            cr.stroke();
+            const phase = (GLib.get_monotonic_time() / 1e6 * 0.42) % 1;
+            const spot = Math.min(80, Math.max(9, 2 * Math.PI * R * 0.09));
+            for (let k = 0; k < 2; k++) {
+                const ang = (phase + 0.5 * k) * 2 * Math.PI - Math.PI / 2;
+                const x = c + R * Math.cos(ang), y = cy + R * Math.sin(ang);
+                const size2 = spot * (k ? 0.85 : 1), a = k ? 0.6 : 1;
+                const g = new Cairo.RadialGradient(x, y, 0, x, y, size2);
+                g.addColorStopRGBA(0, 1, 1, 1, a);
+                g.addColorStopRGBA(0.30, 0.96, 0.98, 1, 0.85 * a);
+                g.addColorStopRGBA(0.55, 0.62, 0.80, 1, 0.50 * a);
+                g.addColorStopRGBA(0.78, 1, 0.86, 0.58, 0.22 * a);
+                g.addColorStopRGBA(1, 1, 1, 1, 0);
+                cr.setSource(g);
+                cr.arc(c, cy, R, 0, 2 * Math.PI);
+                cr.stroke();
+            }
         } catch (e) {
-            console.error(`LinHawk orb: ${e.message}`);
+            console.error(`LinHawk ring: ${e.message}`);
         }
         cr.$dispose();
     });
-    const timeline = new Clutter.Timeline({actor: orb, duration: 1000, repeat_count: -1});
-    timeline.connect('new-frame', () => {
-        orb._energy = Math.max(0.35, orb._energy * 0.97);
-        orb.queue_repaint();
-    });
+    const timeline = new Clutter.Timeline({actor: area, duration: 1000, repeat_count: -1});
+    timeline.connect('new-frame', () => area.queue_repaint());
+    area.connect('destroy', () => timeline.stop());
     timeline.start();
-    orb.connect('destroy', () => timeline.stop());
-    return orb;
+    return area;
 }
 
 // ---- Siri popup --------------------------------------------------------
@@ -116,7 +272,7 @@ const SiriPopup = GObject.registerClass({
     _init(owner, category) {
         super._init({reactive: true, can_focus: false});
         this._owner = owner;
-        this._settings = owner._settings;
+        const s = this._settings = owner._settings;
         this._category = category ?? null;
         this._rows = [];
         this._selected = 0;
@@ -127,34 +283,64 @@ const SiriPopup = GObject.registerClass({
         this.set_position(m.x, m.y);
         this.set_size(m.width, m.height);
 
-        const transparency = this._settings.get_int('siri-transparency') / 100;
-        this._glass = `background-color: rgba(18, 18, 22, ${transparency});` +
-            `border-radius: ${this._settings.get_int('siri-corner-radius')}px;`;
+        // Settings (the mod's names in brackets).
+        this._pillW = Math.min(s.get_int('siri-pill-width'), m.width - 40);
+        this._pillH = s.get_int('siri-pill-height');
+        this._panelW = Math.min(s.get_int('siri-panel-width'), m.width - 40);
+        this._panelR = s.get_int('siri-corner-radius');
+        this._transparency = s.get_int('siri-transparency');
+        this._introMs = s.get_int('siri-intro-ms');
+        this._outroMs = s.get_int('siri-outro-ms');
+        this._zoom = 1 + s.get_int('siri-circle-zoom') / 100;                // CircleZoom
+        this._bounce = s.get_int('siri-bounce') / 100 * 2.8;                  // PillBounce
+        this._panelBounce = s.get_int('siri-panel-bounce') / 100 * 2.0;      // PanelBounce
+        this._orbStyle = s.get_string('siri-orb-style');
+        const overshoot = 1 + 0.2 * s.get_int('siri-bounce') / 100;
+        this._topPad = Math.ceil(this._pillH * Math.max(0, this._zoom * overshoot - 1) / 2 + 2);   // SiriTopPad
 
+        // The dimmed, blurred desktop behind; a click on it closes.
         this._backdrop = new St.Widget({reactive: true, width: m.width, height: m.height, opacity: 0,
-            style: 'background-color: rgba(0, 0, 0, 0.22);'});
-        if (this._settings.get_boolean('siri-blur-background'))
-            addBlur(this._backdrop, 30);
+            style: 'background-color: rgba(0, 0, 0, 0.12);'});
+        if (s.get_boolean('siri-blur-background'))
+            addBlur(this._backdrop, Math.round(s.get_int('siri-blur') * 0.6));
         this._backdrop.connect('button-release-event', () => {
             this.close();
             return Clutter.EVENT_STOP;
         });
         this.add_child(this._backdrop);
 
-        this._pillWidth = Math.min(this._settings.get_int('siri-pill-width'), m.width - 40);
-        this._panelWidth = Math.min(this._settings.get_int('siri-panel-width'), m.width - 40);
+        // Where things go (monitor coordinates).
+        this._cx = Math.round(m.width / 2);
+        this._pillTop = Math.round(m.height * 0.16);
+        this._panelTop = this._pillTop + this._pillH + GAP;
+        this._panelMaxH = Math.round(m.height * 0.58) + 2 * PAD;
 
-        // Pill
+        // One canvas draws the glass shapes, their shadows and the orb.
+        const canvasW = Math.max(this._pillW, this._panelW) + 2 * MARGIN;
+        const canvasH = this._topPad + this._pillH + GAP + this._panelMaxH * 1.2 + 2 * MARGIN;
+        this._canvas = new St.DrawingArea({width: canvasW, height: Math.round(canvasH)});
+        this._canvas.set_position(this._cx - Math.round(canvasW / 2), this._pillTop - this._topPad - MARGIN);
+        this._canvas.connect('repaint', area => this._draw(area));
+        this.add_child(this._canvas);
+
+        // The bar's content.
+        const fontPx = Math.round(clamp(this._pillH * 0.24, 15, 30));
         this._pill = new St.BoxLayout({
             style_class: 'linhawk-siri-pill',
             reactive: true,
-            height: PILL_HEIGHT,
-            width: this._pillWidth,
-            style: `background-color: rgba(18, 18, 22, ${transparency});`,
+            width: this._pillW,
+            height: this._pillH,
+            opacity: 0,
+            style: `padding: 0 ${Math.round(this._pillH * 0.2)}px 0 ${Math.round(this._pillH * 0.26)}px;`,
         });
-        this._pill.clip_to_allocation = true;
-        this._orb = createOrb();
-        this._pill.add_child(this._orb);
+        this._pill.set_position(this._cx - Math.round(this._pillW / 2), this._pillTop);
+        this._searchIcon = new St.Icon({
+            icon_name: 'edit-find-symbolic',
+            icon_size: Math.round(fontPx * 0.95),
+            style_class: 'linhawk-siri-search-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._pill.add_child(this._searchIcon);
         this._chip = new St.Label({style_class: 'linhawk-siri-chip', y_align: Clutter.ActorAlign.CENTER, visible: false});
         this._pill.add_child(this._chip);
         this._entry = new St.Entry({
@@ -163,11 +349,19 @@ const SiriPopup = GObject.registerClass({
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             can_focus: true,
+            style: `font-size: ${fontPx}px;`,
         });
         this._pill.add_child(this._entry);
+        const ringBox = new St.Widget({layout_manager: new Clutter.BinLayout(), width: RING, height: RING});
+        ringBox.add_child(new St.Icon({
+            icon_name: 'view-more-horizontal-symbolic', icon_size: 18,
+            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER,
+        }));
+        if (s.get_boolean('siri-chrome-ring'))
+            ringBox.add_child(createChromeRing(RING));
         this._moreButton = new St.Button({
             style_class: 'linhawk-siri-more',
-            child: new St.Icon({icon_name: 'view-more-horizontal-symbolic', icon_size: 18}),
+            child: ringBox,
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._moreButton.connect('clicked', () => {
@@ -178,15 +372,15 @@ const SiriPopup = GObject.registerClass({
         this._pill.add_child(this._moreButton);
         this.add_child(this._pill);
 
-        // Panel
+        // The results box's content (its glass is drawn on the canvas).
         this._panel = new St.BoxLayout({
             style_class: 'linhawk-siri-panel',
-            vertical: true,
+            ...vertical(),
             reactive: true,
-            width: this._panelWidth,
-            style: this._glass,
+            width: this._panelW,
             opacity: 0,
         });
+        this._panel.set_position(this._cx - Math.round(this._panelW / 2), this._panelTop);
         this._scroll = new St.ScrollView({
             style_class: 'linhawk-siri-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
@@ -194,22 +388,24 @@ const SiriPopup = GObject.registerClass({
             overlay_scrollbars: true,
             style: `max-height: ${Math.round(m.height * 0.58)}px;`,
         });
-        this._list = new St.BoxLayout({vertical: true, style_class: 'linhawk-siri-list'});
+        this._list = new St.BoxLayout({...vertical(), style_class: 'linhawk-siri-list'});
         if (this._scroll.set_child)
             this._scroll.set_child(this._list);
         else
             this._scroll.add_actor(this._list);
         this._panel.add_child(this._scroll);
         this.add_child(this._panel);
+        this._panel.connect('notify::height', () => this._animate());
 
-        const top = Math.round(m.height * 0.18);
-        this._pill.set_position(Math.round((m.width - this._pillWidth) / 2), top);
-        this._panel.set_position(Math.round((m.width - this._panelWidth) / 2), top + PILL_HEIGHT + 14);
+        // Animation state: the bar's intro (0 = a dot, 1 = open) and the
+        // results box (0 = closed, 1 = open), as in the mod.
+        this._intro = this._introMs > 0 ? 0 : 1;
+        this._expand = 0;
+        this._panelShown = 0;
+        this._timeline = new Clutter.Timeline({actor: this, duration: 1000, repeat_count: -1});
+        this._timeline.connect('new-frame', () => this._frame());
 
-        this._entry.clutter_text.connect('text-changed', () => {
-            this._orb._energy = 1;
-            this._queueRefresh();
-        });
+        this._entry.clutter_text.connect('text-changed', () => this._queueRefresh());
         onKeyPress(this._entry.clutter_text, (keysym, state) => this._onKey(keysym, state));
         this.connect('destroy', () => this._onDestroy());
     }
@@ -225,28 +421,12 @@ const SiriPopup = GObject.registerClass({
         }
         this._entry.grab_key_focus();
         this._refresh();
-
-        const intro = this._settings.get_int('siri-intro-ms');
-        this._backdrop.ease({opacity: 255, duration: intro * 0.6, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-        // The pill grows out of a circle (the orb), with a little bounce.
-        const finalX = this._pill.x;
-        this._pill.set_pivot_point(0.5, 0.5);
-        this._pill.width = PILL_HEIGHT;
-        this._pill.x = finalX + (this._pillWidth - PILL_HEIGHT) / 2;
-        this._pill.set_scale(0.6, 0.6);
-        this._pill.opacity = 0;
-        this._pill.ease({
-            width: this._pillWidth, x: finalX, scale_x: 1, scale_y: 1, opacity: 255,
-            duration: intro, mode: Clutter.AnimationMode.EASE_OUT_BACK,
+        this._backdrop.ease({
+            opacity: 255, duration: Math.round(Math.max(120, this._introMs * 0.6)),
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
-        this._panel.translation_y = -18;
-        this._panel.set_pivot_point(0.5, 0);
-        this._panel.scale_y = 0.94;
-        this._panel.ease({
-            opacity: 255, translation_y: 0, scale_y: 1,
-            delay: Math.round(intro * 0.25), duration: Math.round(intro * 0.85),
-            mode: Clutter.AnimationMode.EASE_OUT_BACK,
-        });
+        this._openedAt = GLib.get_monotonic_time();
+        this._animate();
         return true;
     }
 
@@ -259,21 +439,22 @@ const SiriPopup = GObject.registerClass({
             this._grab = null;
         }
         then?.();
-        const outro = this._settings.get_int('siri-outro-ms');
-        this._panel.ease({
-            opacity: 0, translation_y: -14, duration: Math.round(outro * 0.6),
-            mode: Clutter.AnimationMode.EASE_IN_CUBIC,
+        this._backdrop.ease({
+            opacity: 0, duration: Math.max(100, this._outroMs),
+            mode: Clutter.AnimationMode.EASE_IN_QUAD,
         });
-        this._backdrop.ease({opacity: 0, duration: outro, mode: Clutter.AnimationMode.EASE_IN_QUAD});
-        const x = this._pill.x + (this._pill.width - PILL_HEIGHT) / 2;
-        this._pill.ease({
-            width: PILL_HEIGHT, x, scale_x: 0.6, scale_y: 0.6, opacity: 0,
-            duration: outro, mode: Clutter.AnimationMode.EASE_IN_BACK,
-            onStopped: () => this.destroy(),
-        });
+        this._closedAt = GLib.get_monotonic_time();
+        this._closeFrom = {intro: this._intro, expand: this._expand};
+        if (this._outroMs <= 0) {
+            this.destroy();
+            return;
+        }
+        this._animate();
     }
 
     _onDestroy() {
+        this._timeline?.stop();
+        this._timeline = null;
         if (this._refreshId)
             GLib.source_remove(this._refreshId);
         this._refreshId = 0;
@@ -281,6 +462,129 @@ const SiriPopup = GObject.registerClass({
             Main.popModal(this._grab);
         this._grab = null;
         this._owner._popupClosed(this);
+    }
+
+    // ---- animation ----------------------------------------------------
+    _animate() {
+        if (this._timeline && !this._timeline.is_playing()) {
+            this._lastFrame = GLib.get_monotonic_time();
+            this._timeline.start();
+        }
+    }
+
+    _frame() {
+        const now = GLib.get_monotonic_time();
+        const dt = Math.min(0.05, (now - (this._lastFrame ?? now)) / 1e6);
+        this._lastFrame = now;
+        let settled;
+        if (this._closing) {
+            // The box folds away first, then the bar is sucked into the
+            // circle and gone.
+            const t = (now - this._closedAt) / 1000 / this._outroMs;
+            this._expand = this._closeFrom.expand * (1 - clamp(t / 0.6));
+            this._intro = this._closeFrom.intro * (1 - clamp(t));
+            if (t >= 1) {
+                this.destroy();
+                return;
+            }
+            settled = false;
+        } else {
+            const ms = (now - this._openedAt) / 1000;
+            this._intro = this._introMs > 0 ? clamp(ms / this._introMs) : 1;
+            // The box starts once the bar is nearly stretched.
+            const start = this._introMs * 0.55, length = Math.max(1, this._introMs * 0.9);
+            this._expand = clamp((ms - start) / length);
+            settled = this._intro >= 1 && this._expand >= 1;
+        }
+
+        // The box glides to the height of its content.
+        const target = this._panel.height;
+        if (!this._panelShown)
+            this._panelShown = target;
+        this._panelShown += (target - this._panelShown) * (1 - Math.exp(-dt * 16));
+        if (Math.abs(target - this._panelShown) > 0.5)
+            settled = false;
+        else
+            this._panelShown = target;
+        // The orb keeps moving while it shows.
+        if (this._intro < INTRO_CIRCLE && this._orbStyle !== 'none')
+            settled = false;
+
+        const content = clamp((this._intro - 0.75) / 0.25);         // PillContentAlpha
+        this._pill.opacity = Math.round(255 * content);
+        const panelContent = clamp((this._expand - 0.55) / 0.45);  // SiriContentAlpha
+        this._panel.opacity = Math.round(255 * panelContent);
+        this._panel.translation_y = Math.round((1 - panelContent) * -8);
+        this._canvas.queue_repaint();
+        if (settled)
+            this._timeline.stop();
+    }
+
+    // The bar's shape now (ComputeSiriLayout with PillIntroScale/Width).
+    _pillRect() {
+        const p = this._intro, H = this._pillH;
+        const t = clamp(p / INTRO_CIRCLE);
+        let scale;
+        if (this._closing)
+            scale = 0.12 + 0.88 * t * t;
+        else if (t < 0.6)
+            scale = 0.5 + (this._zoom - 0.5) * backOut(t / 0.6, this._bounce);
+        else
+            scale = lerp(this._zoom, 1, ease((t - 0.6) / 0.4));
+        const wt = (p - INTRO_CIRCLE) / (1 - INTRO_CIRCLE);
+        const stretch = this._closing ? ease(wt) : (wt <= 0 ? 0 : backOut(wt, this._bounce));
+        const d = H * scale;
+        const w = Math.max(d, d + (this._pillW - H) * stretch);
+        return {w, h: d, alpha: ease(p / INTRO_CIRCLE)};
+    }
+
+    _draw(area) {
+        const cr = area.get_context();
+        try {
+            const [W, Hc] = area.get_surface_size();
+            const cx = W / 2;
+            const pillCy = MARGIN + this._topPad + this._pillH / 2;
+
+            // The results box: grows out of the bar, its corners turning
+            // from the bar's round ends to the box's radius, with a bounce.
+            const ex = backOut(this._expand, this._panelBounce);
+            if (ex > 0.001 && this._panelShown > 1) {
+                const top = pillCy + this._pillH / 2 + GAP;
+                const w = lerp(this._pillW, this._panelW, clamp(ex));
+                const h = Math.max(1, this._panelShown * ex);
+                const r = Math.min(lerp(this._pillH / 2, this._panelR, clamp(ex)), h / 2, w / 2);
+                const x = cx - w / 2;
+                cr.pushGroup();
+                drawShadow(cr, W, Hc, x, top, w, h, r);
+                drawSiriGlass(cr, x, top, w, h, r, this._transparency);
+                cr.popGroupToSource();
+                cr.paintWithAlpha(Math.min(1, this._expand * 4));
+            }
+
+            // The bar (or the circle it starts as).
+            const pill = this._pillRect();
+            if (pill.alpha > 0.001 && pill.w > 1) {
+                const x = cx - pill.w / 2, y = pillCy - pill.h / 2;
+                cr.pushGroup();
+                drawShadow(cr, W, Hc, x, y, pill.w, pill.h, pill.h / 2);
+                drawSiriGlass(cr, x, y, pill.w, pill.h, pill.h / 2, this._transparency);
+                cr.popGroupToSource();
+                cr.paintWithAlpha(pill.alpha);
+            }
+
+            // The orb inside the circle, gone as the bar stretches.
+            if (this._intro < INTRO_CIRCLE && this._intro > 0.001) {
+                const envelope = 1 - ease(this._intro / INTRO_CIRCLE);
+                const t = GLib.get_monotonic_time() / 1e6;
+                if (this._orbStyle === 'wave')
+                    drawWaveOrb(cr, cx, pillCy, Math.min(pill.w, pill.h) / 2, envelope, t);
+                else if (this._orbStyle === 'glow')
+                    drawGlowOrb(cr, cx, pillCy, Math.min(pill.w, pill.h), envelope * 0.72, t);
+            }
+        } catch (e) {
+            console.error(`LinHawk Siri: ${e.message}`);
+        }
+        cr.$dispose();
     }
 
     // ---- keys ---------------------------------------------------------
@@ -352,6 +656,7 @@ const SiriPopup = GObject.registerClass({
         const cat = CATEGORIES.find(c => c.id === this._category);
         this._chip.visible = !!cat;
         this._chip.text = cat ? cat.title : '';
+        this._searchIcon.icon_name = cat ? cat.icon : 'edit-find-symbolic';
         this._entry.hint_text = cat ? `Search ${cat.title.toLowerCase()}` : 'Search';
 
         this._list.destroy_all_children();
@@ -378,7 +683,7 @@ const SiriPopup = GObject.registerClass({
             const row = new St.BoxLayout({style_class: 'linhawk-siri-recent'});
             for (const app of recents) {
                 const b = new St.Button({style_class: 'linhawk-siri-tile', can_focus: false});
-                const box = new St.BoxLayout({vertical: true});
+                const box = new St.BoxLayout({...vertical()});
                 box.add_child(app.create_icon_texture(44));
                 const label = new St.Label({text: app.get_name(), style_class: 'linhawk-siri-tile-label'});
                 label.clutter_text.ellipsize = 3;
@@ -524,7 +829,7 @@ const SiriPopup = GObject.registerClass({
         else
             iconActor.icon_name = icon ?? 'application-x-executable-symbolic';
         box.add_child(iconActor);
-        const text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        const text = new St.BoxLayout({...vertical(), x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         const t = new St.Label({text: title ?? '', style_class: 'linhawk-siri-row-title'});
         t.clutter_text.ellipsize = 3;
         text.add_child(t);
@@ -620,7 +925,7 @@ const Launchpad = GObject.registerClass({
         });
         this.add_child(this._backdrop);
 
-        this._content = new St.BoxLayout({vertical: true, width: Math.round(m.width * 0.8), height: Math.round(m.height * 0.82)});
+        this._content = new St.BoxLayout({...vertical(), width: Math.round(m.width * 0.8), height: Math.round(m.height * 0.82)});
         this._content.set_position(Math.round(m.width * 0.1), Math.round(m.height * 0.08));
         this._entry = new St.Entry({
             style_class: 'linhawk-launchpad-entry', hint_text: 'Search',
@@ -684,7 +989,7 @@ const Launchpad = GObject.registerClass({
         this._first = apps[0]?.app ?? null;
         for (const a of apps) {
             const tile = new St.Button({style_class: 'linhawk-launchpad-tile', can_focus: false});
-            const box = new St.BoxLayout({vertical: true, width: size + 44});
+            const box = new St.BoxLayout({...vertical(), width: size + 44});
             const icon = a.app.create_icon_texture(size);
             icon.x_align = Clutter.ActorAlign.CENTER;
             box.add_child(icon);

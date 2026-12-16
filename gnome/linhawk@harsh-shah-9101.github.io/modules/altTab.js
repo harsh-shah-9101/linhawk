@@ -21,6 +21,8 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {vertical} from '../lib/util.js';
+
 const BINDINGS = [
     'switch-applications', 'switch-applications-backward',
     'switch-windows', 'switch-windows-backward',
@@ -81,7 +83,7 @@ const CoverSwitcher = GObject.registerClass({
         this.add_child(this._stage);
 
         this._caption = new St.BoxLayout({
-            vertical: true,
+            ...vertical(),
             style_class: 'linhawk-switcher-caption',
             x_align: Clutter.ActorAlign.CENTER,
         });
