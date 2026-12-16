@@ -72,6 +72,16 @@ export default class LinHawkExtension extends Extension {
         return this._running?.get(name) ?? null;
     }
 
+    /** Opens the LinHawk settings window on one page (dock, island, ...). */
+    openSettings(page = '') {
+        try {
+            this._settings?.set_string('prefs-page', page);
+            this.openPreferences();
+        } catch (e) {
+            console.error(`LinHawk: cannot open the settings: ${e.message}`);
+        }
+    }
+
     _start(module) {
         if (module.enabledKey && !this._settings.get_boolean(module.enabledKey))
             return;

@@ -1,17 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Port of "macOS Style Dock" + "Taskbar Dock Animation":
-// a floating pill at the bottom of the primary monitor with pinned and
-// running apps, magnifying icons (max 130 %, effect radius 100 px, cosine
-// falloff as in the Windhawk mod), running dots, launch and attention
-// bounces, hover labels, a right-click menu and three auto-hide modes:
-//   never  - always shown, maximized windows stop above it
-//   dodge  - hides when a window touches it (your Windhawk "hybrid" mode)
-//   always - hidden until the pointer touches the bottom edge
+// Port of "macOS Style Dock" + "Taskbar Dock Animation" with your Windhawk
+// settings: a floating dock at the bottom of the primary monitor.
+//
+//  - Files first, then pinned apps, a divider, running apps, a divider and
+//    the Trash at the end (empty / full icon, right-click to empty it).
+//  - Every icon sits on a rounded macOS tile with a sheen, lit edges and a
+//    drop shadow ("Squircle Icons"), loaded at the fully magnified size so
+//    it stays sharp while it grows.
+//  - Magnification with a cosine falloff (max 130 %, radius 100 px), as in
+//    Taskbar Dock Animation; neighbours are pushed aside and the dock
+//    stretches to fit.
+//  - Mac or Windows 11 activity indicators, launch / attention bounce,
+//    icons darken while pressed, pill tooltips with a tail.
+//  - The dock look ("Dock Color"): dark / light / system / accent / custom
+//    background, opacity, the macOS border, a top glow and a shadow.
+//  - Auto-hide: never, hybrid (hides while a window is maximized: your
+//    Windhawk setting), dodge (hides when a window touches it) or always.
+//    A hidden dock comes back when the pointer touches the bottom edge.
+//  - Right-click the dock (outside the icons) for "Dock Settings".
 // It also tells GNOME where each app's icon is, so the genie minimize
 // animation pours windows into their own dock icon.
 
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Mtk from 'gi://Mtk';
@@ -24,12 +36,14 @@ import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {getPointerWatcher} from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
 
-import {addChrome, removeChrome} from '../lib/util.js';
+import {accentColor, addChrome, parseColor, removeChrome} from '../lib/util.js';
 
-const MARGIN = 8;          // gap between the pill and the screen edge
-const PAD = 8;             // pill padding around the icons
-const ANIM = 220;          // ms, show/hide and un-magnify
-const SEPARATOR_WIDTH = 13;
+const ANIM = 220;              // ms: show / hide and un-magnify
+const DIVIDER_WIDTH = 1;
+const ICON_FILL = 0.8;         // a macOS icon fills 824 of its 1024 px tile
+const LAUNCH_BOUNCE = 0.4;     // bounce height, of the icon size (Windhawk kLaunchBounceHeight)
+const FILES_IDS = ['org.gnome.Nautilus.desktop', 'nautilus.desktop', 'org.gnome.Files.desktop',
+    'nemo.desktop', 'org.kde.dolphin.desktop', 'thunar.desktop'];
 
 const WINDOW_TYPES = [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG,
     Meta.WindowType.UTILITY, Meta.WindowType.TOOLBAR, Meta.WindowType.SPLASHSCREEN];
@@ -39,22 +53,59 @@ function appWindows(app) {
         w.get_window_type() !== Meta.WindowType.DESKTOP);
 }
 
+// GNOME 49 replaced get_maximized() with is_maximized().
+function isMaximized(win) {
+    if (typeof win.is_maximized === 'function')
+        return win.is_maximized();
+    const flags = win.get_maximized?.() ?? 0;
+    return (flags & Meta.MaximizeFlags.VERTICAL) !== 0;
+}
+
+function prefersDark() {
+    try {
+        const s = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        return s.get_string('color-scheme') === 'prefer-dark';
+    } catch (e) {
+        return true;
+    }
+}
+
+function rgba([r, g, b], a) {
+    return `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${a.toFixed(3)})`;
+}
+
+function lightness([r, g, b]) {
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function mix([r, g, b], [r2, g2, b2], t) {
+    return [r + (r2 - r) * t, g + (g2 - g) * t, b + (b2 - b) * t];
+}
+
 export class Dock {
     constructor(settings, ext) {
         this._settings = settings;
         this._ext = ext;
-        this._base = settings.get_int('dock-icon-size');
-        this._spacing = settings.get_int('dock-icon-spacing');
-        this._maxScale = settings.get_int('dock-max-scale') / 100;
-        this._radius = settings.get_int('dock-effect-radius');
-        this._mode = settings.get_string('dock-autohide');
-        this._full = Math.round(this._base * Math.max(this._maxScale, 1));
+        const s = settings;
+        this._base = s.get_int('dock-icon-size');
+        this._spacing = s.get_int('dock-icon-spacing');
+        this._padX = s.get_int('dock-padding-h');
+        this._padY = s.get_int('dock-padding-v');
+        this._maxScale = Math.max(1, s.get_int('dock-max-scale') / 100);
+        this._radius = s.get_int('dock-effect-radius');
+        this._mode = s.get_string('dock-autohide');
+        this._full = Math.round(this._base * this._maxScale);
+        this._gap = Math.max(4, Math.round(this._base / 7));       // dock to screen edge
+        this._pillH = this._base + 2 * this._padY;
+        this._extra = Math.ceil(this._base * (this._maxScale - 1)) + Math.ceil(this._base * LAUNCH_BOUNCE) + 4;
         this._slots = [];
         this._hidden = false;
         this._edgeReveal = false;
         this._menuOpen = false;
         this._timeouts = new Set();
         this._trackedWindows = new WeakSet();
+        this._trashFull = false;
+        this._theme = this._makeTheme();
     }
 
     enable() {
@@ -62,17 +113,23 @@ export class Dock {
         this._appSystem = Shell.AppSystem.get_default();
         this._favorites = AppFavorites.getAppFavorites();
 
-        this._pill = new St.BoxLayout({
-            name: 'linhawkDock',
-            style_class: 'linhawk-dock',
+        // The container is taller than the dock, so magnified icons stay
+        // under the pointer (as the Windhawk mod makes the taskbar taller).
+        this._actor = new St.Widget({
+            name: 'linhawkDockArea',
             reactive: true,
             track_hover: true,
-            y_align: Clutter.ActorAlign.END,
-            style: `background-color: rgba(28, 28, 30, ${this._settings.get_int('dock-background-opacity') / 100});` +
-                `padding: 0 ${PAD}px; spacing: 0;`,
+            height: this._pillH + this._extra,
         });
-        this._pill.set_height(this._base + 2 * PAD);
-        addChrome(this._pill, {affectsInputRegion: true, affectsStruts: false});
+        this._pill = new St.BoxLayout({
+            name: 'linhawkDock',
+            reactive: false,
+            style: this._theme.pill,
+            height: this._pillH,
+            y: this._extra,
+        });
+        this._actor.add_child(this._pill);
+        addChrome(this._actor, {affectsInputRegion: true, affectsStruts: false});
 
         // Reserve space for maximized windows only when the dock never hides.
         if (this._mode === 'never') {
@@ -80,27 +137,36 @@ export class Dock {
             addChrome(this._strut, {affectsStruts: true, affectsInputRegion: false});
         }
 
-        this._menuManager = new PopupMenu.PopupMenuManager(this._pill);
-        this._label = new St.Label({style_class: 'linhawk-dock-label', opacity: 0, visible: false});
-        Main.uiGroup.add_child(this._label);
+        this._menuManager = new PopupMenu.PopupMenuManager(this._actor);
+        this._buildTooltip();
 
-        this._pill.connect('motion-event', (_a, event) => {
-            const [x] = event.get_coords();
-            this._magnify(x);
+        this._actor.connect('motion-event', (_a, event) => {
+            const [x, y] = event.get_coords();
+            const [, ay] = this._actor.get_transformed_position();
+            // Above the dock (the magnification room) only keeps icons big.
+            if (y >= ay + this._extra - this._base * (this._maxScale - 1) - 2 || this._magnified)
+                this._magnify(x);
             return Clutter.EVENT_PROPAGATE;
         });
-        this._pill.connect('leave-event', () => {
+        this._actor.connect('leave-event', () => {
             this._unmagnify();
             return Clutter.EVENT_PROPAGATE;
         });
-        this._pill.connect('notify::hover', () => this._queueVisibility());
+        this._actor.connect('button-release-event', (_a, event) => {
+            if (event.get_button() === Clutter.BUTTON_SECONDARY) {
+                this._openDockMenu();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+        this._actor.connect('notify::hover', () => this._queueVisibility());
         this._pill.connect('notify::width', () => this._place());
 
         this._favorites.connectObject('changed', () => this._queueRebuild(), this);
         this._appSystem.connectObject(
             'installed-changed', () => this._queueRebuild(),
             'app-state-changed', (_s, app) => this._onAppState(app), this);
-        this._tracker.connectObject('notify::focus-app', () => this._updateIndicators(), this);
+        this._tracker.connectObject('notify::focus-app', () => this._updateIndicators(true), this);
         global.display.connectObject(
             'window-created', (_d, win) => {
                 this._trackWindow(win);
@@ -120,9 +186,11 @@ export class Dock {
         for (const actor of global.get_window_actors())
             this._trackWindow(actor.meta_window);
 
-        if (this._mode !== 'never') {
+        if (this._mode !== 'never')
             this._pointerWatch = getPointerWatcher().addWatch(100, (x, y) => this._onPointer(x, y));
-        }
+
+        if (this._settings.get_boolean('dock-trash'))
+            this._watchTrash();
 
         this._rebuild();
         this._place();
@@ -136,6 +204,8 @@ export class Dock {
         this._timeouts.clear();
         this._pointerWatch?.remove();
         this._pointerWatch = null;
+        this._trashMonitor?.cancel();
+        this._trashMonitor = null;
         this._favorites?.disconnectObject(this);
         this._appSystem?.disconnectObject(this);
         this._tracker?.disconnectObject(this);
@@ -146,13 +216,99 @@ export class Dock {
         for (const actor of global.get_window_actors())
             actor.meta_window?.disconnectObject(this);
         this._closeMenu();
-        this._label?.destroy();
-        this._label = null;
+        this._tooltip?.destroy();
+        this._tooltip = null;
         removeChrome(this._strut);
         this._strut = null;
-        removeChrome(this._pill);
+        removeChrome(this._actor);
+        this._actor = null;
         this._pill = null;
         this._slots = [];
+    }
+
+    // ---- theme --------------------------------------------------------
+    _makeTheme() {
+        const s = this._settings;
+        const dark = prefersDark();
+        const kind = s.get_string('dock-background');
+        let fill;
+        if (kind === 'light' || (kind === 'system' && !dark))
+            fill = [0.96, 0.96, 0.96];
+        else if (kind === 'accent')
+            fill = accentColor().slice(0, 3);
+        else if (kind === 'custom')
+            fill = parseColor(s.get_string('dock-background-color'), [0.2, 0.2, 0.2, 1]).slice(0, 3);
+        else
+            fill = [0.12, 0.12, 0.13];
+        const none = kind === 'none';
+        const opacity = none ? 0 : s.get_int('dock-background-opacity') / 100;
+        const light = lightness(fill) > 0.55;
+        const radius = Math.round(this._pillH * s.get_int('dock-corner-radius') / 100);
+        const glow = s.get_int('dock-glow') / 100;
+
+        let pill = `border-radius: ${radius}px; padding: 0 ${Math.max(0, this._padX - Math.round(this._spacing / 2))}px; spacing: 0;`;
+        if (glow > 0 && !none) {
+            // Top glow fading into the dock colour (Dock Top Glow, 9 %).
+            const top = mix(fill, light ? [0, 0, 0] : [1, 1, 1], glow * 1.6);
+            pill += `background-gradient-direction: vertical; background-gradient-start: ${rgba(top, opacity)};` +
+                ` background-gradient-end: ${rgba(fill, opacity)};`;
+        } else {
+            pill += `background-color: ${rgba(fill, opacity)};`;
+        }
+        // MacOS border: a lit inner line, stronger on a more opaque dock,
+        // and a dark outer line. Standard: one line in the divider colour.
+        const border = s.get_string('dock-border');
+        const lineAlpha = 0.20 + 0.45 * Math.min(1, (s.get_int('dock-background-opacity')) / 30);
+        const shadow = s.get_boolean('dock-shadow');
+        if (border === 'mac') {
+            const lit = light ? [1, 1, 1] : mix(fill, [1, 1, 1], 0.55);
+            pill += `border: 1px solid ${rgba(lit, lineAlpha * (light ? 0.9 : 0.55))};`;
+            pill += shadow
+                ? 'box-shadow: 0 4px 16px 1px rgba(0, 0, 0, 0.32);'
+                : `box-shadow: 0 0 0 1px ${rgba([0, 0, 0], lineAlpha * 0.45)};`;
+        } else if (border === 'standard') {
+            pill += `border: 1px solid ${light ? 'rgba(0, 0, 0, 0.18)' : 'rgba(255, 255, 255, 0.22)'};`;
+            if (shadow)
+                pill += 'box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.30);';
+        } else if (shadow && !none) {
+            pill += 'box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.30);';
+        }
+
+        // Squircle tiles ("Prefer Dark" = #333333, light = #EEEEEE).
+        const tileKind = s.get_string('dock-tile-color');
+        let tile;
+        if (tileKind === 'light' || (tileKind === 'system' && !dark))
+            tile = parseColor('#EEEEEE');
+        else if (tileKind === 'custom')
+            tile = parseColor(s.get_string('dock-tile-custom'), [1, 1, 1, 1]);
+        else
+            tile = parseColor('#333333');
+        const tileLight = lightness(tile) > 0.55;
+
+        return {
+            pill,
+            mark: light ? 'rgba(0, 0, 0, 0.22)' : 'rgba(255, 255, 255, 0.28)',
+            dot: light ? 'rgba(0, 0, 0, 0.75)' : 'rgba(255, 255, 255, 0.85)',
+            accent: rgba(accentColor(), 1),
+            tile: rgba(tile, 1),
+            tileLight,
+        };
+    }
+
+    _tileStyle() {
+        const s = this._settings;
+        const f = this._full;
+        const r = Math.round(f * s.get_int('dock-tile-radius') / 100);
+        const shadow = s.get_int('dock-tile-shadow') / 100;
+        // Lit from the top left: top 25 % white, left 15 %, right 5 %,
+        // bottom 10 % black (the Windhawk tile defaults).
+        let style = `background-color: ${this._theme.tile}; border-radius: ${r}px;` +
+            ` border: ${Math.max(1, Math.round(f / 64))}px solid;` +
+            ' border-top-color: rgba(255, 255, 255, 0.25); border-left-color: rgba(204, 204, 204, 0.15);' +
+            ' border-right-color: rgba(204, 204, 204, 0.05); border-bottom-color: rgba(0, 0, 0, 0.10);';
+        if (shadow > 0)
+            style += ` box-shadow: 0 ${Math.round(f * 0.05)}px ${Math.round(f * 0.12)}px 0 rgba(0, 0, 0, ${shadow.toFixed(2)});`;
+        return {style, radius: r};
     }
 
     // ---- helpers ------------------------------------------------------
@@ -191,144 +347,327 @@ export class Dock {
         const slot = this._slots.find(s => s.app === app);
         if (app.state === Shell.AppState.STARTING && slot)
             this._bounce(slot, 3, () => app.state === Shell.AppState.STARTING);
-        // Apps appear and disappear when they start or quit.
-        const pinned = this._favorites.isFavorite(app.get_id());
+        // Unpinned apps appear and disappear when they start or quit.
+        const pinned = this._favorites.isFavorite(app.get_id()) || app === this._filesApp;
         if (!pinned && (!slot) !== (app.state === Shell.AppState.STOPPED))
             this._queueRebuild();
         else
-            this._updateIndicators();
+            this._updateIndicators(true);
     }
 
-    _apps() {
-        const favorites = this._favorites.getFavorites();
-        const running = this._appSystem.get_running()
-            .filter(a => !favorites.includes(a) && appWindows(a).length > 0);
-        return {favorites, running};
+    _findFiles() {
+        if (!this._settings.get_boolean('dock-files-first'))
+            return null;
+        for (const id of FILES_IDS) {
+            const app = this._appSystem.lookup_app(id);
+            if (app)
+                return app;
+        }
+        return null;
     }
 
     _rebuild() {
         if (!this._pill)
             return;
         this._closeMenu();
+        this._hideTooltip();
         this._pill.remove_all_children();
         this._slots = [];
 
+        this._filesApp = this._findFiles();
+        const files = this._filesApp;
+        const favorites = this._favorites.getFavorites().filter(a => a !== files);
+        const running = this._appSystem.get_running()
+            .filter(a => a !== files && !favorites.includes(a) && appWindows(a).length > 0);
+
         if (this._settings.get_boolean('dock-show-launchpad'))
-            this._addSlot(null);
+            this._addSlot('launchpad');
+        if (files)
+            this._addSlot('app', files);
+        favorites.forEach(app => this._addSlot('app', app));
+        if (running.length > 0 && (favorites.length > 0 || files))
+            this._pill.add_child(this._divider());
+        running.forEach(app => this._addSlot('app', app));
+        if (this._settings.get_boolean('dock-trash')) {
+            if (this._settings.get_boolean('dock-trash-divider'))
+                this._pill.add_child(this._divider());
+            this._trashSlot = this._addSlot('trash');
+            this._updateTrashIcon();
+        }
 
-        const {favorites, running} = this._apps();
-        favorites.forEach(app => this._addSlot(app));
-        if (running.length > 0 && favorites.length > 0)
-            this._pill.add_child(this._separator());
-        running.forEach(app => this._addSlot(app));
-
-        this._updateIndicators();
+        this._updateIndicators(false);
         this._queueIconGeometry();
     }
 
-    _separator() {
-        const height = Math.round(this._base * 0.7);
-        const box = new St.Widget({width: SEPARATOR_WIDTH, height: this._base + 2 * PAD});
-        const line = new St.Widget({style_class: 'linhawk-dock-separator', width: 1, height});
-        line.set_position(Math.floor(SEPARATOR_WIDTH / 2), Math.round((this._base + 2 * PAD - height) / 2));
+    get _dividerSpace() {
+        return Math.round(this._spacing * 0.5) * 2 + DIVIDER_WIDTH;
+    }
+
+    _divider() {
+        const w = this._dividerSpace;
+        const height = Math.round(this._base * 0.75);
+        const box = new St.Widget({width: w, height: this._pillH});
+        box._linhawkDivider = true;
+        const line = new St.Widget({
+            style: `background-color: ${this._theme.mark};`,
+            width: DIVIDER_WIDTH,
+            height,
+        });
+        line.set_position(Math.floor((w - DIVIDER_WIDTH) / 2), Math.round((this._pillH - height) / 2));
         box.add_child(line);
         return box;
     }
 
-    _addSlot(app) {
+    _makeIcon(kind, app) {
+        const full = this._full;
+        const squircle = this._settings.get_boolean('dock-squircle-icons');
+        const box = new St.Widget({width: full, height: full});
+
+        let inner;
+        if (kind === 'app') {
+            inner = app.create_icon_texture(squircle ? Math.round(full * ICON_FILL) : full);
+        } else if (kind === 'trash') {
+            inner = new St.Icon({icon_name: 'user-trash', icon_size: squircle ? Math.round(full * ICON_FILL) : full});
+        } else {
+            inner = new St.Icon({
+                icon_name: 'view-app-grid-symbolic',
+                icon_size: Math.round(full * 0.5),
+                style: 'color: #ffffff;',
+            });
+        }
+
+        if (squircle || kind === 'launchpad') {
+            const {style, radius} = this._tileStyle();
+            const tile = new St.Widget({width: full, height: full, style});
+            if (kind === 'launchpad') {
+                tile.style = `${style} background-gradient-direction: vertical;` +
+                    ' background-gradient-start: #5b6cff; background-gradient-end: #b45cff;';
+            }
+            box.add_child(tile);
+            const sheen = this._settings.get_int('dock-tile-sheen') / 100;
+            if (sheen > 0) {
+                box.add_child(new St.Widget({
+                    width: full,
+                    height: Math.round(full * 0.5),
+                    style: `border-radius: ${radius}px ${radius}px 0 0; background-gradient-direction: vertical;` +
+                        ` background-gradient-start: rgba(255, 255, 255, ${sheen.toFixed(2)});` +
+                        ' background-gradient-end: rgba(255, 255, 255, 0);',
+                }));
+            }
+            const size = kind === 'launchpad' ? Math.round(full * 0.5) : Math.round(full * ICON_FILL);
+            inner.set_size(size, size);
+            inner.set_position(Math.round((full - size) / 2), Math.round((full - size) / 2));
+        } else {
+            inner.set_size(full, full);
+        }
+        box.add_child(inner);
+        box._inner = inner;
+        return box;
+    }
+
+    _addSlot(kind, app = null) {
         const base = this._base;
         const full = this._full;
         const slotW = base + this._spacing;
-        const slotH = base + 2 * PAD;
+        const slotH = this._pillH;
 
         const slot = new St.Widget({reactive: true, width: slotW, height: slotH});
-        let icon;
-        if (app) {
-            icon = app.create_icon_texture(full);
-        } else {
-            icon = new St.Bin({
-                style_class: 'linhawk-dock-launchpad',
-                width: full,
-                height: full,
-                child: new St.Icon({icon_name: 'view-app-grid-symbolic', icon_size: Math.round(full * 0.5)}),
-            });
-        }
-        icon.set_size(full, full);
+        const icon = this._makeIcon(kind, app);
         icon.set_pivot_point(0.5, 1);
         icon.set_scale(base / full, base / full);
-        icon.set_position(Math.round((slotW - full) / 2), slotH - PAD - full);
+        icon.set_position(Math.round((slotW - full) / 2), slotH - this._padY - full);
         slot.add_child(icon);
 
-        const dot = new St.Widget({style_class: 'linhawk-dock-dot', width: 5, height: 5, visible: false});
-        dot.set_position(Math.round((slotW - 5) / 2), slotH - 6);
+        const dot = new St.Widget({visible: false});
         slot.add_child(dot);
 
-        const entry = {app, slot, icon, dot, scale: 1, slotW};
+        const entry = {kind, app, slot, icon, dot, scale: 1, slotW};
+        this._styleDot(entry, false);
         this._slots.push(entry);
         this._pill.add_child(slot);
 
         slot.connect('button-press-event', () => {
-            icon.opacity = 170;
+            this._shade(entry, true);
             return Clutter.EVENT_STOP;
         });
         slot.connect('button-release-event', (_a, event) => {
-            icon.opacity = 255;
+            this._shade(entry, false);
             this._onClick(entry, event.get_button());
             return Clutter.EVENT_STOP;
         });
-        slot.connect('enter-event', () => this._showLabel(entry));
+        slot.connect('enter-event', () => this._showTooltip(entry));
         slot.connect('leave-event', () => {
-            icon.opacity = 255;
-            this._hideLabel();
+            this._shade(entry, false);
+            this._hideTooltip();
         });
         return entry;
     }
 
-    _updateIndicators() {
+    _shade(entry, on) {
+        if (!this._settings.get_boolean('dock-shade-click'))
+            return;
+        const name = 'linhawk-shade';
+        const has = entry.icon.get_effect(name);
+        if (on && !has) {
+            const effect = new Clutter.BrightnessContrastEffect();
+            effect.set_brightness(-0.25);
+            entry.icon.add_effect_with_name(name, effect);
+        } else if (!on && has) {
+            entry.icon.remove_effect_by_name(name);
+        }
+    }
+
+    // Mac: a small dot under every running app. Windows 11: a short bar,
+    // wider and in the accent colour for the focused app.
+    _styleDot(entry, focused) {
+        const style = this._settings.get_string('dock-indicators');
+        const dot = entry.dot;
+        const slotW = Math.round(entry.slotW * entry.scale);
+        if (style === 'windows') {
+            const w = focused ? Math.round(this._base * 0.35) : Math.round(this._base * 0.12);
+            dot.style = `background-color: ${focused ? this._theme.accent : this._theme.dot}; border-radius: 2px;`;
+            dot.set_size(w, 3);
+        } else {
+            const d = Math.max(4, Math.round(this._base / 12));
+            dot.style = `background-color: ${this._theme.dot}; border-radius: ${d}px;`;
+            dot.set_size(d, d);
+        }
+        dot.set_position(Math.round((slotW - dot.width) / 2),
+            this._pillH - Math.max(3, Math.round(this._padY / 2)) - Math.round(dot.height / 2));
+    }
+
+    _updateIndicators(animate) {
+        const style = this._settings.get_string('dock-indicators');
         const focus = this._tracker.focus_app;
         for (const s of this._slots) {
-            if (!s.app)
+            if (s.kind !== 'app') {
+                s.dot.visible = false;
                 continue;
-            const running = s.app.state === Shell.AppState.RUNNING && appWindows(s.app).length > 0;
-            s.dot.visible = running;
-            s.dot.opacity = s.app === focus ? 255 : 150;
+            }
+            const running = style !== 'none' &&
+                s.app.state === Shell.AppState.RUNNING && appWindows(s.app).length > 0;
+            const focused = s.app === focus;
+            const oldW = s.dot.width;
+            this._styleDot(s, focused);
+            if (running && !s.dot.visible) {
+                s.dot.visible = true;
+                if (animate) {
+                    s.dot.opacity = 0;
+                    s.dot.ease({opacity: 255, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+                }
+            } else if (!running) {
+                s.dot.visible = false;
+            } else if (animate && style === 'windows' && oldW !== s.dot.width) {
+                const w = s.dot.width;
+                const x = s.dot.x;
+                s.dot.set_size(oldW, 3);
+                s.dot.x = x + (w - oldW) / 2;
+                s.dot.ease({width: w, x, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+            }
         }
+    }
+
+    // ---- trash --------------------------------------------------------
+    _watchTrash() {
+        try {
+            this._trash = Gio.File.new_for_uri('trash:///');
+            this._trashMonitor = this._trash.monitor_directory(Gio.FileMonitorFlags.NONE, null);
+            this._trashMonitor.connect('changed', () => {
+                this._trashId = this._clearTimeout(this._trashId);
+                this._trashId = this._timeout(300, () => {
+                    this._trashId = 0;
+                    this._updateTrashIcon();
+                });
+            });
+        } catch (e) {
+            console.warn(`LinHawk dock: cannot watch the Trash: ${e.message}`);
+        }
+    }
+
+    _updateTrashIcon() {
+        if (!this._trash)
+            return;
+        this._trash.query_info_async('trash::item-count', Gio.FileQueryInfoFlags.NONE,
+            GLib.PRIORITY_DEFAULT, null, (file, res) => {
+                try {
+                    const info = file.query_info_finish(res);
+                    this._trashFull = info.get_attribute_uint32('trash::item-count') > 0;
+                } catch (e) {
+                    this._trashFull = false;
+                }
+                const inner = this._trashSlot?.icon?._inner;
+                if (inner && this._pill)
+                    inner.icon_name = this._trashFull ? 'user-trash-full' : 'user-trash';
+            });
+    }
+
+    _openTrash() {
+        try {
+            Gio.AppInfo.launch_default_for_uri('trash:///', global.create_app_launch_context(0, -1));
+        } catch (e) {
+            Main.notifyError('LinHawk', `Cannot open the Trash: ${e.message}`);
+        }
+    }
+
+    // Asks Files to empty the Trash: it shows its own confirmation.
+    _emptyTrash() {
+        const bus = Gio.DBus.session;
+        bus.call('org.gnome.Nautilus', '/org/gnome/Nautilus/FileOperations2',
+            'org.gnome.Nautilus.FileOperations2', 'EmptyTrash',
+            new GLib.Variant('(ba{sv})', [true, {}]), null, Gio.DBusCallFlags.NONE, -1, null, (c, res) => {
+                try {
+                    c.call_finish(res);
+                } catch (e) {
+                    bus.call('org.gnome.Nautilus', '/org/gnome/Nautilus', 'org.gnome.Nautilus.FileOperations',
+                        'EmptyTrash', null, null, Gio.DBusCallFlags.NONE, -1, null, (c2, res2) => {
+                            try {
+                                c2.call_finish(res2);
+                            } catch (e2) {
+                                this._openTrash();
+                            }
+                        });
+                }
+            });
     }
 
     // ---- layout -------------------------------------------------------
     _place() {
-        if (!this._pill || !this._monitor)
+        if (!this._actor || !this._monitor)
             return;
         const m = this._monitor;
-        const [, natW] = this._pill.get_preferred_width(-1);
-        const h = this._base + 2 * PAD;
-        this._pill.set_position(
-            Math.round(m.x + (m.width - natW) / 2),
-            m.y + m.height - h - MARGIN);
+        const w = this._pill.width || this._pill.get_preferred_width(-1)[1];
+        this._actor.set_size(w, this._pillH + this._extra);
+        this._actor.set_position(
+            Math.round(m.x + (m.width - w) / 2),
+            m.y + m.height - this._gap - this._pillH - this._extra);
         if (this._strut) {
-            this._strut.set_position(m.x, m.y + m.height - h - MARGIN);
-            this._strut.set_size(m.width, h + MARGIN);
+            this._strut.set_position(m.x, m.y + m.height - this._gap - this._pillH);
+            this._strut.set_size(m.width, this._pillH + this._gap);
         }
-        this._hiddenOffset = h + MARGIN + 4;
+        this._hiddenOffset = this._pillH + this._gap + 6;
         if (this._hidden)
-            this._pill.translation_y = this._hiddenOffset;
+            this._actor.translation_y = this._hiddenOffset;
     }
 
-    // Resting centre of each slot: the pill unmagnified, centred.
+    _childWidth(c) {
+        const s = this._slots.find(e => e.slot === c);
+        return s ? s.slotW : this._dividerSpace;
+    }
+
+    // Resting centre of each slot: the dock unmagnified, centred.
     _restCentres() {
         const m = this._monitor;
-        const widths = this._pill.get_children().map(c => {
-            const s = this._slots.find(e => e.slot === c);
-            return s ? s.slotW : SEPARATOR_WIDTH;
-        });
-        const total = widths.reduce((a, b) => a + b, 0) + 2 * PAD;
-        let x = m.x + (m.width - total) / 2 + PAD;
+        const children = this._pill.get_children();
+        const widths = children.map(c => this._childWidth(c));
+        const padding = Math.max(0, this._padX - Math.round(this._spacing / 2));
+        const total = widths.reduce((a, b) => a + b, 0) + 2 * padding;
+        let x = m.x + (m.width - total) / 2 + padding;
         const centres = new Map();
-        this._pill.get_children().forEach((c, i) => {
+        children.forEach((c, i) => {
             centres.set(c, x + widths[i] / 2);
             x += widths[i];
         });
-        return centres;
+        return {centres, total};
     }
 
     _scaleFor(distance) {
@@ -341,12 +680,11 @@ export class Dock {
     _magnify(pointerX) {
         if (this._maxScale <= 1 || this._menuOpen)
             return;
-        const centres = this._restCentres();
-        for (const s of this._slots) {
-            const scale = this._scaleFor(Math.abs(pointerX - centres.get(s.slot)));
-            this._applyScale(s, scale, false);
-        }
+        const {centres} = this._restCentres();
+        for (const s of this._slots)
+            this._applyScale(s, this._scaleFor(Math.abs(pointerX - centres.get(s.slot))), false);
         this._magnified = true;
+        this._moveTooltip();
     }
 
     _unmagnify() {
@@ -362,9 +700,8 @@ export class Dock {
         const base = this._base;
         const width = Math.round(s.slotW * scale);
         const iconScale = (base * scale) / this._full;
-        const slotH = base + 2 * PAD;
         const iconX = Math.round((width - this._full) / 2);
-        const dotX = Math.round((width - 5) / 2);
+        const dotX = Math.round((width - s.dot.width) / 2);
         s.scale = scale;
         if (animate) {
             const p = {duration: ANIM, mode: Clutter.AnimationMode.EASE_OUT_CUBIC};
@@ -380,7 +717,6 @@ export class Dock {
             s.slot.width = width;
             s.icon.set_scale(iconScale, iconScale);
             s.icon.x = iconX;
-            s.icon.y = slotH - PAD - this._full;
             s.dot.x = dotX;
         }
     }
@@ -397,11 +733,11 @@ export class Dock {
     _updateIconGeometry() {
         if (!this._pill)
             return;
-        const centres = this._restCentres();
+        const {centres} = this._restCentres();
         const m = this._monitor;
-        const y = m.y + m.height - MARGIN - PAD - this._base;
+        const y = m.y + m.height - this._gap - this._padY - this._base;
         for (const s of this._slots) {
-            if (!s.app)
+            if (s.kind !== 'app')
                 continue;
             const cx = centres.get(s.slot);
             const rect = new Mtk.Rectangle({
@@ -414,22 +750,37 @@ export class Dock {
     }
 
     // ---- clicks -------------------------------------------------------
-    _onClick(entry, button) {
-        const app = entry.app;
-        if (!app) {
-            const siri = this._ext?.getModule?.('siri');
-            if (siri) {
-                siri.openLaunchpad();
-                return;
-            }
-            if (Main.overview.visible)
-                Main.overview.hide();
-            else
-                Main.overview.showApps();
+    _openLaunchpad() {
+        const siri = this._ext?.getModule?.('siri');
+        if (siri) {
+            siri.openLaunchpad();
             return;
         }
+        if (Main.overview.visible)
+            Main.overview.hide();
+        else
+            Main.overview.showApps();
+    }
+
+    _onClick(entry, button) {
+        if (entry.kind === 'launchpad') {
+            if (button === Clutter.BUTTON_SECONDARY)
+                this._openDockMenu(entry);
+            else
+                this._openLaunchpad();
+            return;
+        }
+        if (entry.kind === 'trash') {
+            if (button === Clutter.BUTTON_SECONDARY)
+                this._openTrashMenu(entry);
+            else
+                this._openTrash();
+            return;
+        }
+
+        const app = entry.app;
         if (button === Clutter.BUTTON_SECONDARY) {
-            this._openMenu(entry);
+            this._openAppMenu(entry);
             return;
         }
         if (button === Clutter.BUTTON_MIDDLE) {
@@ -453,8 +804,7 @@ export class Dock {
         }
         if (focused && windows.length > 1) {
             // Cycle through the app's windows, like macOS with several windows.
-            const next = windows[windows.length - 1];
-            Main.activateWindow(next);
+            Main.activateWindow(windows[windows.length - 1]);
             return;
         }
         // Bring back every minimized window, then focus the most recent one.
@@ -479,7 +829,9 @@ export class Dock {
         if (!this._settings.get_boolean('dock-bounce') || entry.bouncing)
             return;
         entry.bouncing = true;
-        const height = this._base * 0.55;
+        // The icon is scaled down from its full size, so the translation
+        // is in full-size pixels.
+        const height = (this._base * LAUNCH_BOUNCE) * (this._full / this._base);
         const step = remaining => {
             if (!this._pill || !entry.icon.get_stage()) {
                 entry.bouncing = false;
@@ -517,69 +869,83 @@ export class Dock {
             this._bounce(entry, 3);
     }
 
-    // ---- hover label --------------------------------------------------
-    _showLabel(entry) {
-        if (this._menuOpen || !this._label)
-            return;
-        this._label.text = entry.app ? entry.app.get_name() : 'Applications';
-        this._label.visible = true;
-        this._labelEntry = entry;
-        this._labelId = this._clearTimeout(this._labelId);
-        this._labelId = this._timeout(40, () => {
-            this._labelId = 0;
-            if (!this._label || this._labelEntry !== entry)
-                return;
-            const [sx] = entry.slot.get_transformed_position();
-            const [sw] = entry.slot.get_transformed_size();
-            const [, lw] = this._label.get_preferred_width(-1);
-            const [, lh] = this._label.get_preferred_height(-1);
-            const top = this._pill.y + this._pill.translation_y - (this._base * (this._maxScale - 1)) - lh - 10;
-            this._label.set_position(Math.round(sx + sw / 2 - lw / 2), Math.round(top));
-            this._label.ease({opacity: 255, duration: 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+    // ---- tooltip: a pill with a tail ------------------------------------
+    _buildTooltip() {
+        const dark = prefersDark();
+        const bg = dark ? 'rgba(40, 40, 42, 0.96)' : 'rgba(246, 246, 246, 0.97)';
+        const fg = dark ? '#ffffff' : '#1c1c1e';
+        const font = this._settings.get_int('dock-tooltip-font');
+        this._tooltip = new St.Widget({opacity: 0, visible: false, reactive: false});
+        this._tail = new St.Widget({width: 10, height: 10, style: `background-color: ${bg};`});
+        this._tail.set_pivot_point(0.5, 0.5);
+        this._tail.rotation_angle_z = 45;
+        this._tail.visible = this._settings.get_boolean('dock-tooltip-tail');
+        this._label = new St.Label({
+            style: `background-color: ${bg}; color: ${fg}; font-size: ${font}px; padding: 5px 13px;` +
+                ` border: 1px solid ${dark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.10)'};` +
+                ' box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);',
         });
+        this._tooltip.add_child(this._tail);
+        this._tooltip.add_child(this._label);
+        Main.uiGroup.add_child(this._tooltip);
     }
 
-    _hideLabel() {
-        this._labelEntry = null;
-        this._labelId = this._clearTimeout(this._labelId);
-        this._label?.ease({
+    _showTooltip(entry) {
+        if (this._menuOpen || !this._tooltip || !this._settings.get_boolean('dock-tooltips'))
+            return;
+        let text = 'Applications';
+        if (entry.kind === 'app')
+            text = entry.app.get_name();
+        else if (entry.kind === 'trash')
+            text = 'Trash';
+        this._label.text = text;
+        const [, lw] = this._label.get_preferred_width(-1);
+        const [, lh] = this._label.get_preferred_height(-1);
+        const radius = Math.round(lh * this._settings.get_int('dock-tooltip-radius') / 100);
+        this._label.style = this._label.style.replace(/ border-radius: [^;]*;/, '') + ` border-radius: ${radius}px;`;
+        this._label.set_position(0, 0);
+        this._tail.set_position(Math.round(lw / 2 - 5), Math.round(lh - 7));
+        this._tooltip.set_size(lw, lh + 6);
+        this._tooltipEntry = entry;
+        this._tooltip.visible = true;
+        this._moveTooltip();
+        this._tooltip.remove_all_transitions();
+        this._tooltip.ease({opacity: 255, duration: 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+    }
+
+    _moveTooltip() {
+        const entry = this._tooltipEntry;
+        if (!entry || !this._tooltip?.visible)
+            return;
+        const [sx] = entry.slot.get_transformed_position();
+        const [sw] = entry.slot.get_transformed_size();
+        const [, iy] = entry.icon.get_transformed_position();
+        const top = iy - this._tooltip.height - 8;
+        this._tooltip.set_position(Math.round(sx + sw / 2 - this._tooltip.width / 2), Math.round(top));
+    }
+
+    _hideTooltip() {
+        this._tooltipEntry = null;
+        this._tooltip?.ease({
             opacity: 0, duration: 100, mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onComplete: () => {
-                if (this._label && !this._labelEntry)
-                    this._label.visible = false;
+                if (this._tooltip && !this._tooltipEntry)
+                    this._tooltip.visible = false;
             },
         });
     }
 
-    // ---- menu ---------------------------------------------------------
-    _openMenu(entry) {
+    // ---- menus --------------------------------------------------------
+    _newMenu(source) {
         this._closeMenu();
-        this._hideLabel();
+        this._hideTooltip();
         this._unmagnify();
-        const app = entry.app;
-        const menu = new PopupMenu.PopupMenu(entry.icon, 0.5, St.Side.BOTTOM);
+        const menu = new PopupMenu.PopupMenu(source, 0.5, St.Side.BOTTOM);
         menu.actor.add_style_class_name('linhawk-dock-menu');
+        return menu;
+    }
 
-        const windows = appWindows(app);
-        for (const w of windows) {
-            const title = w.get_title() || app.get_name();
-            menu.addAction(title.length > 60 ? `${title.slice(0, 57)}…` : title, () => Main.activateWindow(w));
-        }
-        if (windows.length > 0)
-            menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
-        if (app.can_open_new_window())
-            menu.addAction('New Window', () => this._launchNew(entry));
-        const id = app.get_id();
-        if (this._favorites.isFavorite(id))
-            menu.addAction('Remove from Dock', () => this._favorites.removeFavorite(id));
-        else
-            menu.addAction('Keep in Dock', () => this._favorites.addFavorite(id));
-        if (windows.length > 0) {
-            menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-            menu.addAction('Quit', () => app.request_quit());
-        }
-
+    _showMenu(menu) {
         Main.uiGroup.add_child(menu.actor);
         menu.actor.hide();
         this._menuManager.addMenu(menu);
@@ -595,6 +961,60 @@ export class Dock {
         });
         this._menu = menu;
         menu.open(BoxPointer.PopupAnimation.FULL);
+    }
+
+    _addSettingsItems(menu) {
+        menu.addAction('Dock Settings…', () => this._ext?.openSettings?.('dock'));
+    }
+
+    _openDockMenu(entry = null) {
+        const menu = this._newMenu(entry ? entry.icon : this._pill);
+        if (entry?.kind === 'launchpad' || !entry) {
+            menu.addAction('Show Applications', () => this._openLaunchpad());
+            menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        }
+        this._addSettingsItems(menu);
+        this._showMenu(menu);
+    }
+
+    _openTrashMenu(entry) {
+        const menu = this._newMenu(entry.icon);
+        menu.addAction('Open', () => this._openTrash());
+        const empty = menu.addAction('Empty Trash…', () => this._emptyTrash());
+        empty.setSensitive(this._trashFull);
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._addSettingsItems(menu);
+        this._showMenu(menu);
+    }
+
+    _openAppMenu(entry) {
+        const app = entry.app;
+        const menu = this._newMenu(entry.icon);
+
+        const windows = appWindows(app);
+        for (const w of windows) {
+            const title = w.get_title() || app.get_name();
+            menu.addAction(title.length > 60 ? `${title.slice(0, 57)}…` : title, () => Main.activateWindow(w));
+        }
+        if (windows.length > 0)
+            menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+
+        if (app.can_open_new_window())
+            menu.addAction('New Window', () => this._launchNew(entry));
+        const id = app.get_id();
+        if (app !== this._filesApp) {
+            if (this._favorites.isFavorite(id))
+                menu.addAction('Remove from Dock', () => this._favorites.removeFavorite(id));
+            else
+                menu.addAction('Keep in Dock', () => this._favorites.addFavorite(id));
+        }
+        if (windows.length > 0) {
+            menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            menu.addAction(windows.length > 1 ? 'Quit All Windows' : 'Quit', () => app.request_quit());
+        }
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._addSettingsItems(menu);
+        this._showMenu(menu);
     }
 
     _closeMenu() {
@@ -621,7 +1041,7 @@ export class Dock {
             'size-changed', () => this._queueVisibility(),
             'notify::minimized', () => {
                 this._queueVisibility();
-                this._updateIndicators();
+                this._updateIndicators(true);
             },
             'unmanaged', () => {
                 win.disconnectObject(this);
@@ -631,21 +1051,26 @@ export class Dock {
 
     _dockRect() {
         const m = this._monitor;
-        const centres = [...this._restCentres().values()];
-        const w = centres.length ? (centres[centres.length - 1] - centres[0]) + this._base + this._spacing + 2 * PAD : 0;
-        const h = this._base + 2 * PAD;
-        return {x: m.x + (m.width - w) / 2, y: m.y + m.height - h - MARGIN, w, h: h + MARGIN};
+        const {total} = this._restCentres();
+        return {
+            x: m.x + (m.width - total) / 2,
+            y: m.y + m.height - this._gap - this._pillH,
+            w: total,
+            h: this._pillH + this._gap,
+        };
+    }
+
+    _windows() {
+        const workspace = global.workspace_manager.get_active_workspace();
+        const monitorIndex = Main.layoutManager.primaryIndex;
+        return workspace.list_windows().filter(w =>
+            !w.minimized && w.showing_on_its_workspace() && w.get_monitor() === monitorIndex &&
+            WINDOW_TYPES.includes(w.get_window_type()));
     }
 
     _windowOverlaps() {
         const r = this._dockRect();
-        const workspace = global.workspace_manager.get_active_workspace();
-        const monitorIndex = Main.layoutManager.primaryIndex;
-        return workspace.list_windows().some(w => {
-            if (w.minimized || !w.showing_on_its_workspace() || w.get_monitor() !== monitorIndex)
-                return false;
-            if (!WINDOW_TYPES.includes(w.get_window_type()))
-                return false;
+        return this._windows().some(w => {
             const f = w.get_frame_rect();
             return f.x < r.x + r.w && f.x + f.width > r.x && f.y < r.y + r.h && f.y + f.height > r.y;
         });
@@ -654,10 +1079,12 @@ export class Dock {
     _shouldHide() {
         if (this._mode === 'never' || this._forced)
             return false;
-        if (this._pill.hover || this._menuOpen || this._edgeReveal)
+        if (this._actor.hover || this._menuOpen || this._edgeReveal)
             return false;
         if (this._mode === 'always')
             return true;
+        if (this._mode === 'hybrid')
+            return this._windows().some(w => isMaximized(w));
         return this._windowOverlaps();
     }
 
@@ -671,13 +1098,13 @@ export class Dock {
     }
 
     _updateVisibility(animate) {
-        if (!this._pill)
+        if (!this._actor)
             return;
-        if (this._edgeReveal && !this._pill.hover && !this._menuOpen) {
+        if (this._edgeReveal && !this._actor.hover && !this._menuOpen) {
             // The pointer came from the edge and has left again.
             const [, py] = global.get_pointer();
             const m = this._monitor;
-            if (py < m.y + m.height - this._base - 2 * PAD - MARGIN - 4)
+            if (py < m.y + m.height - this._pillH - this._gap - 4)
                 this._edgeReveal = false;
         }
         const hide = this._shouldHide();
@@ -686,31 +1113,31 @@ export class Dock {
         this._hidden = hide;
         if (hide) {
             this._unmagnify();
-            this._hideLabel();
+            this._hideTooltip();
         }
-        this._pill.remove_transition('translation-y');
+        this._actor.remove_transition('translation-y');
         const target = hide ? this._hiddenOffset : 0;
         if (!hide)
-            this._pill.visible = !this._inFullscreen && !this._inOverview;
+            this._actor.visible = !this._inFullscreen && !this._inOverview;
         if (!animate) {
-            this._pill.translation_y = target;
-            this._pill.visible = !hide && !this._inFullscreen && !this._inOverview;
+            this._actor.translation_y = target;
+            this._actor.visible = !hide && !this._inFullscreen && !this._inOverview;
             return;
         }
-        this._pill.ease({
+        this._actor.ease({
             translation_y: target,
             duration: ANIM + 80,
             mode: hide ? Clutter.AnimationMode.EASE_IN_CUBIC : Clutter.AnimationMode.EASE_OUT_CUBIC,
             onComplete: () => {
-                // A hidden dock must not keep its input region (X11).
-                if (this._pill && this._hidden)
-                    this._pill.visible = false;
+                // A hidden dock must not keep its input region.
+                if (this._actor && this._hidden)
+                    this._actor.visible = false;
             },
         });
     }
 
     _onPointer(x, y) {
-        if (!this._pill || !this._hidden || this._inFullscreen || this._inOverview)
+        if (!this._actor || !this._hidden || this._inFullscreen || this._inOverview)
             return;
         const m = this._monitor;
         if (x < m.x || x >= m.x + m.width || y < m.y + m.height - 2 || y > m.y + m.height)
@@ -724,7 +1151,7 @@ export class Dock {
         this._edgeId = this._clearTimeout(this._edgeId);
         this._edgeId = this._timeout(1200, () => {
             this._edgeId = 0;
-            if (this._pill && !this._pill.hover) {
+            if (this._actor && !this._actor.hover) {
                 this._edgeReveal = false;
                 this._updateVisibility(true);
             }
@@ -751,22 +1178,22 @@ export class Dock {
         this._inOverview = shown;
         if (shown) {
             this._closeMenu();
-            this._hideLabel();
+            this._hideTooltip();
             this._unmagnify();
         }
         this._syncShown();
     }
 
     _syncShown() {
-        if (!this._pill)
+        if (!this._actor)
             return;
         const visible = !this._inFullscreen && !this._inOverview && !this._hidden;
-        if (visible && !this._pill.visible) {
-            this._pill.visible = true;
-            this._pill.opacity = 0;
-            this._pill.ease({opacity: 255, duration: ANIM, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        if (visible && !this._actor.visible) {
+            this._actor.visible = true;
+            this._actor.opacity = 0;
+            this._actor.ease({opacity: 255, duration: ANIM, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         } else if (!visible) {
-            this._pill.visible = false;
+            this._actor.visible = false;
         }
         if (this._strut)
             this._strut.visible = !this._inFullscreen;

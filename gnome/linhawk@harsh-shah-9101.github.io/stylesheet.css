@@ -48,53 +48,18 @@
     border-radius: 3px;
 }
 
-/* LinHawk: dock */
+/* LinHawk: dock (colours and sizes are set from the Dock Theme settings) */
 
-.linhawk-dock {
-    border-radius: 20px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+.linhawk-dock-menu {
+    font-size: 10.5pt;
 }
 
-.linhawk-dock-dot {
-    background-color: rgba(255, 255, 255, 0.9);
-    border-radius: 3px;
-}
+/* LinHawk: Dynamic Island */
 
-.linhawk-dock-separator {
-    background-color: rgba(255, 255, 255, 0.25);
-}
-
-.linhawk-dock-launchpad {
-    background-gradient-direction: vertical;
-    background-gradient-start: #5b6cff;
-    background-gradient-end: #b45cff;
-    border-radius: 14px;
-    color: #ffffff;
-}
-
-.linhawk-dock-label {
-    background-color: rgba(30, 30, 32, 0.92);
-    color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 8px;
-    padding: 4px 10px;
-    font-size: 10pt;
-}
-
-/* LinHawk: media island */
-
+/* Colour, height and corners come from the Island settings. */
 .linhawk-island {
-    background-color: #000000;
-    border-radius: 999px;
-    padding: 2px 10px 2px 4px;
-    margin: 2px 6px;
-    spacing: 8px;
-    min-height: 22px;
-}
-
-.linhawk-island:hover {
-    background-color: #0b0b0c;
+    margin: 0 6px;
+    transition-duration: 150ms;
 }
 
 .linhawk-island-art {
@@ -140,28 +105,6 @@
     width: 3px;
     border-radius: 2px;
     background-color: #30d158;
-}
-
-/* LinHawk: charging card */
-
-.linhawk-charge-card {
-    background-color: rgba(24, 24, 26, 0.9);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 18px;
-    padding: 10px 18px 10px 14px;
-    spacing: 12px;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
-}
-
-.linhawk-charge-title {
-    color: #ffffff;
-    font-size: 11pt;
-    font-weight: bold;
-}
-
-.linhawk-charge-percent {
-    color: rgba(255, 255, 255, 0.65);
-    font-size: 9pt;
 }
 
 /* LinHawk: run dialog */

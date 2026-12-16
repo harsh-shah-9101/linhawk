@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
@@ -58,6 +59,38 @@ function stringRow(settings, key, title) {
     return row;
 }
 
+function colorRow(settings, key, title, subtitle = '') {
+    const row = new Adw.ActionRow({title, subtitle});
+    const button = new Gtk.ColorDialogButton({
+        dialog: new Gtk.ColorDialog({with_alpha: false}),
+        valign: Gtk.Align.CENTER,
+    });
+    const sync = () => {
+        const rgba = new Gdk.RGBA();
+        if (rgba.parse(settings.get_string(key)))
+            button.rgba = rgba;
+    };
+    sync();
+    const id = settings.connect(`changed::${key}`, sync);
+    button.connect('notify::rgba', () => {
+        const c = button.rgba;
+        const hex = '#' + [c.red, c.green, c.blue]
+            .map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+        if (hex !== settings.get_string(key).toUpperCase())
+            settings.set_string(key, hex);
+    });
+    row.add_suffix(button);
+    row.activatable_widget = button;
+    row.connect('destroy', () => settings.disconnect(id));
+    return row;
+}
+
+function page(window, name, title, icon) {
+    const p = new Adw.PreferencesPage({name, title, icon_name: icon});
+    window.add(p);
+    return p;
+}
+
 function group(page, title, description, rows) {
     const g = new Adw.PreferencesGroup({title, description});
     rows.forEach(r => g.add(r));
@@ -70,7 +103,7 @@ export default class LinHawkPreferences extends ExtensionPreferences {
         const s = this.getSettings();
         window.set_default_size(640, 760);
 
-        const animations = new Adw.PreferencesPage({title: 'Animations', icon_name: 'applications-graphics-symbolic'});
+        const animations = page(window, 'animations', 'Animations', 'applications-graphics-symbolic');
         group(animations, 'Minimize animation', 'Genie effect from the macOS Minimize Animation mod.', [
             switchRow(s, 'genie-minimize-enabled', 'Genie minimize and restore'),
             spinRow(s, 'genie-duration', 'Duration (ms)', 50, 2000, 10),
@@ -87,9 +120,8 @@ export default class LinHawkPreferences extends ExtensionPreferences {
             spinRow(s, 'wobbly-drag', 'Drag (friction)', 1, 100),
             spinRow(s, 'wobbly-move-factor', 'Move factor', 1, 25),
         ]);
-        window.add(animations);
 
-        const switcher = new Adw.PreferencesPage({title: 'Alt+Tab', icon_name: 'view-dual-symbolic'});
+        const switcher = page(window, 'alttab', 'Alt+Tab', 'view-dual-symbolic');
         group(switcher, 'Alt+Tab Flip 3D', '3D window switcher with live window previews.', [
             switchRow(s, 'alttab-enabled', 'Enable'),
             comboRow(s, 'alttab-style', 'Style',
@@ -98,31 +130,88 @@ export default class LinHawkPreferences extends ExtensionPreferences {
             switchRow(s, 'alttab-current-workspace', 'Only windows on the current workspace'),
             spinRow(s, 'alttab-dim', 'Background dim (%)', 0, 100),
         ]);
-        window.add(switcher);
 
-        const dock = new Adw.PreferencesPage({title: 'Dock', icon_name: 'user-bookmarks-symbolic'});
-        group(dock, 'Dock', 'macOS style dock with the Taskbar Dock Animation magnification. ' +
-            'The installer turns off the Ubuntu Dock so the two do not overlap.', [
+        const dock = page(window, 'dock', 'Dock', 'user-bookmarks-symbolic');
+        group(dock, 'Dock', 'macOS Style Dock with the Taskbar Dock Animation magnification. ' +
+            'The installer turns off the Ubuntu Dock so the two do not overlap. Right-click the dock for these settings.', [
             switchRow(s, 'dock-enabled', 'Enable'),
+            comboRow(s, 'dock-autohide', 'Auto-hide', [
+                ['hybrid', 'Hybrid: hide while a window is maximized'],
+                ['dodge', 'Hide when a window touches it'],
+                ['always', 'Always (show at the bottom edge)'],
+                ['never', 'Never']]),
+        ]);
+        group(dock, 'Size', '', [
             spinRow(s, 'dock-icon-size', 'Icon size (px)', 24, 128),
             spinRow(s, 'dock-icon-spacing', 'Icon spacing (px)', 0, 40),
+            spinRow(s, 'dock-padding-h', 'Horizontal padding (px)', 0, 40),
+            spinRow(s, 'dock-padding-v', 'Vertical padding (px)', 0, 40),
             spinRow(s, 'dock-max-scale', 'Magnification (%)', 100, 250, 5, '100 turns magnification off'),
-            spinRow(s, 'dock-effect-radius', 'Magnification radius (px)', 20, 400, 5),
-            comboRow(s, 'dock-autohide', 'Auto-hide',
-                [['never', 'Never'], ['dodge', 'When a window touches it'], ['always', 'Always']]),
-            spinRow(s, 'dock-background-opacity', 'Background opacity (%)', 0, 100),
+            spinRow(s, 'dock-effect-radius', 'Magnification range (px)', 20, 400, 5),
+        ]);
+        group(dock, 'Items', '', [
+            switchRow(s, 'dock-files-first', 'Keep Files first'),
             switchRow(s, 'dock-show-launchpad', 'Show the applications (Launchpad) button'),
-            switchRow(s, 'dock-bounce', 'Bounce on launch and when an app needs attention'),
+            switchRow(s, 'dock-trash', 'Keep the Trash in the dock'),
+            switchRow(s, 'dock-trash-divider', 'Divider before the Trash'),
+            comboRow(s, 'dock-indicators', 'App activity indicators',
+                [['mac', 'macOS dots'], ['windows', 'Windows 11 bars'], ['none', 'None']]),
+            switchRow(s, 'dock-bounce', 'macOS bounce on launch and when an app needs attention'),
+            switchRow(s, 'dock-shade-click', 'Darken icons while clicked'),
             switchRow(s, 'dock-click-minimizes', 'Clicking the focused app minimizes it'),
         ]);
-        window.add(dock);
 
-        const desktop = new Adw.PreferencesPage({title: 'Desktop', icon_name: 'video-display-symbolic'});
-        group(desktop, 'Media island', 'Dynamic Island style media pill in the top bar.', [
-            switchRow(s, 'island-enabled', 'Enable'),
-            switchRow(s, 'island-show-media', 'Show what is playing'),
-            switchRow(s, 'island-expand-on-hover', 'Expand on hover'),
+        const theme = page(window, 'dock-theme', 'Dock Theme', 'applications-graphics-symbolic');
+        group(theme, 'Dock colour', 'The look of the dock itself.', [
+            comboRow(s, 'dock-background', 'Background', [
+                ['dark', 'Dark'], ['light', 'Light'], ['system', 'System (follows dark style)'],
+                ['accent', 'Accent colour'], ['custom', 'Custom'], ['none', 'No background']]),
+            colorRow(s, 'dock-background-color', 'Custom background colour'),
+            spinRow(s, 'dock-background-opacity', 'Background opacity (%)', 0, 100),
+            comboRow(s, 'dock-border', 'Border', [['mac', 'macOS style'], ['standard', 'Standard'], ['none', 'None']]),
+            spinRow(s, 'dock-corner-radius', 'Corner radius (% of the height)', 0, 50),
+            spinRow(s, 'dock-glow', 'Top glow (%)', 0, 100),
+            switchRow(s, 'dock-shadow', 'Drop shadow'),
         ]);
+        group(theme, 'Squircle icons', 'Every icon on a macOS tile, lit from the top left.', [
+            switchRow(s, 'dock-squircle-icons', 'Squircle icons'),
+            comboRow(s, 'dock-tile-color', 'Tile colour',
+                [['dark', 'Dark'], ['light', 'Light'], ['system', 'System'], ['custom', 'Custom']]),
+            colorRow(s, 'dock-tile-custom', 'Custom tile colour'),
+            spinRow(s, 'dock-tile-radius', 'Corner radius (% of the icon)', 0, 50),
+            spinRow(s, 'dock-tile-sheen', 'Sheen (%)', 0, 100),
+            spinRow(s, 'dock-tile-shadow', 'Drop shadow (%)', 0, 100),
+        ]);
+        group(theme, 'Tooltips', '', [
+            switchRow(s, 'dock-tooltips', 'Show tooltips over icons'),
+            switchRow(s, 'dock-tooltip-tail', 'Show the tail'),
+            spinRow(s, 'dock-tooltip-radius', 'Corner radius (%)', 0, 50),
+            spinRow(s, 'dock-tooltip-font', 'Font size (px)', 8, 32),
+        ]);
+
+        const island = page(window, 'island', 'Island', 'view-pin-symbolic');
+        group(island, 'Dynamic Island', 'The island in the middle of the top bar: clock, notifications, ' +
+            'what is playing and the control center. Click it for the calendar, right-click it for these settings.', [
+            switchRow(s, 'island-enabled', 'Enable'),
+            switchRow(s, 'island-replace-clock', 'Replace the clock', 'Off: the island only shows next to the clock while music plays'),
+            switchRow(s, 'island-expand-on-hover', 'Open on hover'),
+            switchRow(s, 'island-show-media', 'Show what is playing'),
+            switchRow(s, 'island-show-notifications', 'Show the unread notifications count'),
+            switchRow(s, 'island-show-app', 'Show the focused app icon'),
+            switchRow(s, 'island-control-center', 'Control center button'),
+        ]);
+        group(island, 'Look', '', [
+            comboRow(s, 'island-style', 'Style',
+                [['pill', 'Pill (Dynamic Island)'], ['notch', 'Notch (hangs from the top)'], ['glass', 'Glass']]),
+            colorRow(s, 'island-color', 'Colour'),
+            colorRow(s, 'island-text-color', 'Text colour'),
+            spinRow(s, 'island-opacity', 'Opacity (%)', 10, 100),
+            spinRow(s, 'island-height', 'Height (px)', 18, 40),
+            spinRow(s, 'island-corner-radius', 'Corner radius (% of the height)', 0, 50),
+            spinRow(s, 'island-speed', 'Animation speed (%)', 25, 300, 5),
+        ]);
+
+        const desktop = page(window, 'desktop', 'Desktop', 'video-display-symbolic');
         group(desktop, 'Rounded screen corners', 'Monitor Rounded Edges.', [
             switchRow(s, 'corners-enabled', 'Enable'),
             spinRow(s, 'corners-radius', 'Radius (px)', 0, 500),
@@ -145,41 +234,51 @@ export default class LinHawkPreferences extends ExtensionPreferences {
         group(desktop, 'Run dialog', 'Modern Run Dialog, opened with Super+R.', [
             switchRow(s, 'run-enabled', 'Enable'),
         ]);
-        window.add(desktop);
 
-        const charging = new Adw.PreferencesPage({title: 'Charging', icon_name: 'battery-full-charging-symbolic'});
+        const charging = page(window, 'charging', 'Charging', 'battery-full-charging-symbolic');
         const preview = new Adw.ActionRow({title: 'Preview', subtitle: 'Plays the animation now, also on PCs without a battery'});
         for (const [label, value] of [['Plugged', 'plugged'], ['Unplugged', 'unplugged']]) {
             const b = new Gtk.Button({label, valign: Gtk.Align.CENTER});
             b.connect('clicked', () => s.set_string('charging-preview', `${value}:${Date.now()}`));
             preview.add_suffix(b);
         }
-        group(charging, 'Charging animation', 'Plays when the charger is connected or removed.', [
+        const origins = [
+            ['bottom', 'Bottom'], ['top', 'Top'], ['left', 'Left'], ['right', 'Right'], ['center', 'Centre'],
+            ['bottomleft', 'Bottom left'], ['bottomright', 'Bottom right'], ['topleft', 'Top left'], ['topright', 'Top right']];
+        group(charging, 'Charging animation', 'The desktop ripples like water when the charger is connected or removed.', [
             switchRow(s, 'charging-enabled', 'Enable'),
             preview,
             comboRow(s, 'charging-effect', 'Effect',
                 [['ripple', 'Ripple'], ['linearwave', 'Linear wave'], ['edgeglow', 'Edge glow'], ['energyfill', 'Energy fill']]),
             switchRow(s, 'charging-when-plugged', 'When plugged in'),
             switchRow(s, 'charging-when-unplugged', 'When unplugged'),
-            comboRow(s, 'charging-color-mode', 'Colour',
-                [['accent', 'Accent colour'], ['rainbow', 'Rainbow'], ['custom', 'Custom']]),
-            stringRow(s, 'charging-plugged-color', 'Plugged colour (custom)'),
-            stringRow(s, 'charging-unplugged-color', 'Unplugged colour'),
+            stringRow(s, 'charging-plugged-color', 'Plugged colour (accent, rainbow, a name or #RRGGBB)'),
+            stringRow(s, 'charging-unplugged-color', 'Unplugged colour (accent, rainbow, a name or #RRGGBB)'),
             switchRow(s, 'charging-reverse-unplug', 'Reverse the effect on unplug'),
-            comboRow(s, 'charging-origin', 'Starts from', [
-                ['bottom', 'Bottom'], ['top', 'Top'], ['left', 'Left'], ['right', 'Right'], ['center', 'Centre'],
-                ['bottomleft', 'Bottom left'], ['bottomright', 'Bottom right'], ['topleft', 'Top left'], ['topright', 'Top right']]),
+            comboRow(s, 'charging-origin', 'Starts from', origins),
             spinRow(s, 'charging-strength', 'Strength', 0, 40),
             spinRow(s, 'charging-duration', 'Duration (ms)', 300, 5000, 50),
+            comboRow(s, 'charging-motion', 'Motion', [['smooth', 'Smooth'], ['linear', 'Linear'],
+                ['easein', 'Ease in'], ['easeout', 'Ease out'], ['easeinout', 'Ease in and out']]),
+            spinRow(s, 'charging-opacity', 'Opacity (%)', 10, 100),
             spinRow(s, 'charging-dim', 'Dim the screen (%)', 0, 90),
-            switchRow(s, 'charging-card', 'Show the battery card'),
-            spinRow(s, 'charging-card-duration', 'Card duration (ms)', 500, 15000, 250),
+            switchRow(s, 'charging-quiet', 'Quiet mode', 'No animation over full-screen apps and games'),
             stringRow(s, 'charging-sound-plugged', 'Sound when plugged (file path, empty = none)'),
             stringRow(s, 'charging-sound-unplugged', 'Sound when unplugged (file path, empty = none)'),
         ]);
-        window.add(charging);
+        group(charging, 'Battery card', 'The Fluent card with the battery level.', [
+            switchRow(s, 'charging-card-when-plugged', 'Show when plugged in'),
+            switchRow(s, 'charging-card-when-unplugged', 'Show when unplugged'),
+            comboRow(s, 'charging-card-style', 'Style', [['minimal', 'Fluent Minimal'], ['fluent', 'Fluent']]),
+            comboRow(s, 'charging-card-position', 'Position', [['ripple', 'Where the ripple starts'], ...origins]),
+            stringRow(s, 'charging-card-color', 'Accent (ripple = same as the effect, accent, a name or #RRGGBB)'),
+            switchRow(s, 'charging-card-details', 'Show time to full / time left'),
+            spinRow(s, 'charging-card-duration', 'Shown for (ms)', 500, 15000, 250),
+            spinRow(s, 'charging-card-opacity', 'Opacity (%)', 10, 100),
+            spinRow(s, 'charging-card-font', 'Font size', 10, 48),
+        ]);
 
-        const siri = new Adw.PreferencesPage({title: 'Siri', icon_name: 'system-search-symbolic'});
+        const siri = page(window, 'siri', 'Siri', 'system-search-symbolic');
         group(siri, 'Siri Plus Launchpad', 'Press Super to search apps, files, actions and the clipboard. ' +
             'Ctrl+1 to Ctrl+4 pick a category; the dock\'s apps button opens Launchpad.', [
             switchRow(s, 'siri-enabled', 'Enable'),
@@ -201,9 +300,8 @@ export default class LinHawkPreferences extends ExtensionPreferences {
             spinRow(s, 'siri-outro-ms', 'Close animation (ms)', 0, 2000, 10),
             spinRow(s, 'siri-icon-size', 'Launchpad icon size (px)', 32, 128),
         ]);
-        window.add(siri);
 
-        const extras = new Adw.PreferencesPage({title: 'Extras', icon_name: 'preferences-other-symbolic'});
+        const extras = page(window, 'extras', 'Extras', 'preferences-other-symbolic');
         group(extras, 'Notification center', 'Windows 11 Notification Center Styler: glass notification, calendar and quick settings panels.', [
             switchRow(s, 'nc-enabled', 'Enable'),
             switchRow(s, 'nc-quick-settings', 'Also style quick settings'),
@@ -224,6 +322,20 @@ export default class LinHawkPreferences extends ExtensionPreferences {
             stringRow(s, 'disk-full-start', 'Full bar colour start'),
             stringRow(s, 'disk-full-end', 'Full bar colour end'),
         ]);
-        window.add(extras);
+
+        // Opened from the dock or island menu: show that page.
+        const showPage = () => {
+            const name = s.get_string('prefs-page');
+            if (!name)
+                return;
+            window.set_visible_page_name(name);
+            s.set_string('prefs-page', '');
+        };
+        showPage();
+        const pageId = s.connect('changed::prefs-page', showPage);
+        window.connect('close-request', () => {
+            s.disconnect(pageId);
+            return false;
+        });
     }
 }

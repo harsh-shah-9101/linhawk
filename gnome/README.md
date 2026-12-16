@@ -16,9 +16,9 @@ settings match one real Windhawk setup.
 | macOS Minimize Animation | Genie minimize into the dock icon, genie restore, genie close (up), zoom or genie open |
 | Wobbly Windows | Jelly windows while dragging (High preset: stiffness 3, drag 92, move factor 20) |
 | Alt+Tab Flip 3D | 3D switcher: iTab (floor + reflections), Cover Flow, Flip 3D |
-| macOS Style Dock + Taskbar Dock Animation | Floating dock: magnification 130 %, bounce, running dots, menus, auto-hide |
-| Mac Island Dock | Dynamic-Island media pill in the top bar (any MPRIS player) |
-| Charging Animation | Ripple / linear wave / edge glow / energy fill + battery card |
+| macOS Style Dock + Taskbar Dock Animation | Floating dock: Files first, squircle icon tiles, Trash with divider, macOS border, magnification 130 %, bounce, mac / Windows 11 indicators, tooltips with a tail, hybrid auto-hide, own Dock Theme settings page |
+| Mac Island Dock | Dynamic Island in the top bar: clock, unread notifications, what is playing (any MPRIS player), Do not disturb, control center; pill / notch / glass styles; own Island settings page |
+| Charging Animation | The desktop bends like water (GPU refraction ripple / linear wave, as in the Windows mod) or edge glow / energy fill, plus the Fluent Minimal battery card |
 | Monitor Rounded Edges | 10 px rounded screen corners with a 1 px hairline |
 | Translucent Windows | 97 % focused / 88 % other windows (no blur, see below) |
 | Mac Magnifying Cursor | Shake the mouse and the pointer grows to 400 % |
@@ -68,6 +68,10 @@ Open the settings:
 gnome-extensions prefs linhawk@harsh-shah-9101.github.io
 ```
 
+Or right-click the dock (Dock Settings…) or the island (Island Settings…).
+The settings window has a page per mod, like Windhawk: Animations, Alt+Tab,
+Dock, Dock Theme, Island, Desktop, Charging, Siri and Extras.
+
 ## Update
 
 ```bash
@@ -83,7 +87,13 @@ sit on top of the LinHawk dock. `uninstall.sh` turns it back on. To keep your
 current dock instead, install with `bash install.sh --keep-dock`.
 
 Pinned apps are your GNOME favourites. Right-click an icon to keep it in the
-dock or remove it.
+dock or remove it. Files always comes first and the Trash last (right-click
+it to empty it). Auto-hide is *hybrid* by default, as in your Windhawk
+setup: the dock hides while a window is maximized and comes back when the
+pointer touches the bottom edge.
+
+GNOME Shell cannot round a background blur, so the dock uses a slightly more
+opaque background (35 %) instead of Windows' 15 % + blur.
 
 ## What to try
 
@@ -101,8 +111,11 @@ dock or remove it.
 - **Hover the dock.** The icons magnify under the pointer. Click an app to
   launch it (it bounces), click the focused app to minimize it, middle-click
   to open a new window, and right-click for the window list and pin/quit.
-- **Play music** in Spotify, Firefox or Rhythmbox. A black pill appears in the
-  top bar with dancing bars. Hover it for the title and the play controls.
+- **Look at the top bar.** The island has taken the clock's place; a red
+  badge counts unread notifications. Hover it for the date, Do not disturb
+  and the control center; click it for the calendar.
+- **Play music** in Spotify, Firefox or Rhythmbox. The island shows the cover
+  and dancing bars. Hover it for the title and the play controls.
 - **Plug the charger in or out**, or open the settings and press
   *Charging → Preview*.
 - **Shake the mouse** quickly left and right. The pointer grows.
