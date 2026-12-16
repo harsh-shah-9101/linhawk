@@ -14,14 +14,14 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb dbus-x11 \
-            desktop-file-utils appstream libglib2.0-bin pyflakes3 libfuse2t64 file
+            desktop-file-utils appstream libglib2.0-bin pyflakes3 libfuse2t64 file librsvg2-bin
 
       - name: Lint
         run: |
@@ -74,7 +74,7 @@ jobs:
           glib-compile-schemas "$ext/schemas"
           LINHAWK_SELFTEST=1 XDG_CURRENT_DESKTOP=GNOME dbus-run-session -- \
             xvfb-run -a timeout 40 linhawk 2>&1 | tee selftest.log
-          grep -q 'selftest: opened' selftest.log
+          grep -q 'selftest: opened 14 mod pages' selftest.log
           ! grep -q Traceback selftest.log
 
       - name: Check the AppImage
@@ -82,7 +82,7 @@ jobs:
           file dist/LinHawk-x86_64.AppImage
           APPIMAGE_EXTRACT_AND_RUN=1 ./dist/LinHawk-x86_64.AppImage --check
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: linhawk-packages
           path: |

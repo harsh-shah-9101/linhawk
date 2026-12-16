@@ -154,6 +154,10 @@ def build_appdir(stage):
     (appdir / 'usr/bin' / NAME).chmod(0o755)
     shutil.copy2(APP / 'data' / f'{APP_ID}.desktop', appdir / f'{APP_ID}.desktop')
     shutil.copy2(APP / 'data' / f'{APP_ID}.svg', appdir / f'{APP_ID}.svg')
+    # .DirIcon must be a PNG; rsvg-convert (librsvg2-bin) makes one.
+    if shutil.which('rsvg-convert'):
+        subprocess.run(['rsvg-convert', '-w', '256', '-h', '256', '-o', str(appdir / '.DirIcon'),
+                        str(APP / 'data' / f'{APP_ID}.svg')], check=True)
     tool = shutil.which('appimagetool')
     if not tool:
         print('appimagetool not found: AppDir only')

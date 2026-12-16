@@ -99,7 +99,7 @@ def load_mods(source_root, schema_keys):
         if not key.endswith('-enabled') or key in known:
             continue
         prefix = key[:-len('-enabled')]
-        if prefix in known:
+        if any(prefix == k or prefix.startswith(k + '-') for k in known):
             continue
         name = prefix.replace('-', ' ').title()
         mods.append(Mod(prefix, name, name, 'A new LinHawk mod.', 'application-x-addon-symbolic', key, [prefix]))
