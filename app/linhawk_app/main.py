@@ -17,7 +17,7 @@ gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from . import backend  # noqa: E402
-from .mods import GNOME_MODS, HIDDEN_KEYS, label  # noqa: E402
+from .mods import HIDDEN_KEYS, label, load_mods  # noqa: E402
 
 APP_ID = 'io.github.harsh_shah_9101.LinHawk'
 APP_VERSION = '1.0.0'
@@ -289,10 +289,11 @@ class Window(Adw.ApplicationWindow):
     def _selftest(self):
         """CI: open every mod page, then quit. Errors show up as tracebacks."""
         if self._settings:
-            for mod in GNOME_MODS:
+            mods = self._mods()
+            for mod in mods:
                 self.open_mod(mod)
                 self._nav.pop()
-            print(f'selftest: opened {len(GNOME_MODS)} mod pages')
+            print(f'selftest: opened {len(mods)} mod pages')
         else:
             print('selftest: no settings (extension not installed)')
         self.get_application().quit()
@@ -457,9 +458,7 @@ class Window(Adw.ApplicationWindow):
         else:
             self._section(box, 'Mods')
             flow = self._flow(box)
-            for mod in GNOME_MODS:
-                if mod.switch_key not in self._settings.props.settings_schema.list_keys():
-                    continue
+            for mod in self._mods():
                 switch = Gtk.Switch()
                 self._settings.bind(mod.switch_key, switch, 'active', Gio.SettingsBindFlags.DEFAULT)
                 flow.append(self._card(mod.icon, mod.name, f'Windhawk: {mod.windhawk}', mod.description,
@@ -467,6 +466,9 @@ class Window(Adw.ApplicationWindow):
                                        on_settings=lambda m=mod: self.open_mod(m)))
 
         self._manage(box, installed != '', 'gnome')
+
+    def _mods(self):
+        return load_mods(backend.source_root(), self._settings.props.settings_schema.list_keys())
 
     def _on_master(self, switch, _pspec):
         if self._shell:
@@ -712,7 +714,8 @@ def main():
         # Used by the build: everything imports and the backend answers.
         print('desktop:', backend.desktop())
         print('source:', backend.source_root(), backend.source_version(backend.source_root() or ''))
-        print('mods:', len(GNOME_MODS))
+        root = backend.source_root()
+        print('mods.json:', bool(root) and (root / 'gnome' / 'mods.json').exists())
         return 0
     return Application().run([a for a in sys.argv if a != '--check'])
 

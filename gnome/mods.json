@@ -1,0 +1,189 @@
+{
+  "_comment": "The LinHawk app reads this list from the newest downloaded mods, so new or renamed mods show up without updating the app. Keep it in step with extension.js.",
+  "mods": [
+    {
+      "id": "genie",
+      "name": "Genie Minimize",
+      "windhawk": "macOS Minimize Animation",
+      "description": "Windows pour into their dock icon when minimized and flow back out. Genie or zoom when they open and close.",
+      "icon": "window-minimize-symbolic",
+      "switch_key": "genie-minimize-enabled",
+      "prefixes": [
+        "genie",
+        "open",
+        "animation"
+      ],
+      "page": "animations",
+      "try_it": "Minimize a window."
+    },
+    {
+      "id": "wobbly",
+      "name": "Wobbly Windows",
+      "windhawk": "Wobbly Windows",
+      "description": "Windows wobble like jelly while you drag them and settle when you let go.",
+      "icon": "input-mouse-symbolic",
+      "switch_key": "wobbly-enabled",
+      "prefixes": [
+        "wobbly"
+      ],
+      "page": "animations",
+      "try_it": "Drag a window by its title bar and shake it."
+    },
+    {
+      "id": "alttab",
+      "name": "Alt+Tab Flip 3D",
+      "windhawk": "Alt+Tab Flip 3D",
+      "description": "A 3D window switcher with live previews: iTab with reflections, Cover Flow or Flip 3D.",
+      "icon": "view-dual-symbolic",
+      "switch_key": "alttab-enabled",
+      "prefixes": [
+        "alttab"
+      ],
+      "page": "alttab",
+      "try_it": "Hold Alt and press Tab."
+    },
+    {
+      "id": "dock",
+      "name": "macOS Dock",
+      "windhawk": "macOS Style Dock + Taskbar Dock Animation",
+      "description": "A floating dock with magnifying icons on squircle tiles, Files first, the Trash, bounces, indicators and hybrid auto-hide.",
+      "icon": "user-bookmarks-symbolic",
+      "switch_key": "dock-enabled",
+      "prefixes": [
+        "dock"
+      ],
+      "page": "dock",
+      "try_it": "Hover the dock at the bottom of the screen."
+    },
+    {
+      "id": "island",
+      "name": "Dynamic Island",
+      "windhawk": "Mac Island Dock",
+      "description": "The clock becomes a Dynamic Island: notifications, what is playing, Do not disturb and the control center.",
+      "icon": "view-pin-symbolic",
+      "switch_key": "island-enabled",
+      "prefixes": [
+        "island"
+      ],
+      "page": "island",
+      "try_it": "Hover the clock in the top bar."
+    },
+    {
+      "id": "charging",
+      "name": "Charging Animation",
+      "windhawk": "Charging Animation",
+      "description": "The desktop ripples like water when you plug the charger in or out, with a battery card.",
+      "icon": "battery-full-charging-symbolic",
+      "switch_key": "charging-enabled",
+      "prefixes": [
+        "charging"
+      ],
+      "page": "charging",
+      "try_it": "Plug the charger in, or press Preview in its settings."
+    },
+    {
+      "id": "corners",
+      "name": "Rounded Screen Corners",
+      "windhawk": "Monitor Rounded Edges",
+      "description": "Smooth rounded (or squircle) corners on every monitor.",
+      "icon": "video-display-symbolic",
+      "switch_key": "corners-enabled",
+      "prefixes": [
+        "corners"
+      ],
+      "page": "desktop",
+      "try_it": ""
+    },
+    {
+      "id": "translucent",
+      "name": "Translucent Windows",
+      "windhawk": "Translucent Windows",
+      "description": "Focused and background windows become slightly see-through.",
+      "icon": "weather-fog-symbolic",
+      "switch_key": "translucent-enabled",
+      "prefixes": [
+        "translucent"
+      ],
+      "page": "desktop",
+      "try_it": ""
+    },
+    {
+      "id": "shake",
+      "name": "Shake to Find the Pointer",
+      "windhawk": "Mac Magnifying Cursor",
+      "description": "Shake the mouse and the pointer grows so you can find it.",
+      "icon": "find-location-symbolic",
+      "switch_key": "shake-enabled",
+      "prefixes": [
+        "shake"
+      ],
+      "page": "desktop",
+      "try_it": "Shake the mouse quickly left and right."
+    },
+    {
+      "id": "run",
+      "name": "Run Dialog",
+      "windhawk": "Modern Run Dialog",
+      "description": "A modern Run box on Super+R.",
+      "icon": "system-run-symbolic",
+      "switch_key": "run-enabled",
+      "prefixes": [
+        "run"
+      ],
+      "page": "desktop",
+      "try_it": "Press Super+R."
+    },
+    {
+      "id": "siri",
+      "name": "Siri + Launchpad",
+      "windhawk": "Siri Plus Launchpad",
+      "description": "Super opens a Siri-style search bar for apps, files, settings, a calculator and clipboard history; the dock opens Launchpad.",
+      "icon": "system-search-symbolic",
+      "switch_key": "siri-enabled",
+      "prefixes": [
+        "siri"
+      ],
+      "page": "siri",
+      "try_it": "Press Super and type."
+    },
+    {
+      "id": "nc",
+      "name": "Notification Center",
+      "windhawk": "Windows 11 Notification Center Styler",
+      "description": "Glass notification, calendar and quick settings panels that open with a spring.",
+      "icon": "preferences-system-notifications-symbolic",
+      "switch_key": "nc-enabled",
+      "prefixes": [
+        "nc"
+      ],
+      "page": "extras",
+      "try_it": ""
+    },
+    {
+      "id": "fileop",
+      "name": "File Operations",
+      "windhawk": "File Operation Styler",
+      "description": "A progress card while Files copies or moves.",
+      "icon": "folder-download-symbolic",
+      "switch_key": "fileop-enabled",
+      "prefixes": [
+        "fileop"
+      ],
+      "page": "extras",
+      "try_it": ""
+    },
+    {
+      "id": "disk",
+      "name": "Disk Usage",
+      "windhawk": "Enhanced Disk Usage",
+      "description": "Your disks with coloured usage bars in the top bar.",
+      "icon": "drive-harddisk-symbolic",
+      "switch_key": "disk-enabled",
+      "prefixes": [
+        "disk"
+      ],
+      "page": "extras",
+      "try_it": ""
+    }
+  ]
+}

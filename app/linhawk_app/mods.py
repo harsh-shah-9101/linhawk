@@ -1,7 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The GNOME mods, as the extension's settings know them."""
+"""The GNOME mods, as the extension's settings know them.
 
-from dataclasses import dataclass, field
+The list below is built in; gnome/mods.json in the newest downloaded copy of
+the mods replaces it, and any other "<mod>-enabled" setting still gets a
+card, so new mods show up after an update without a new app.
+"""
+
+import json
+from dataclasses import dataclass, field, fields
+from pathlib import Path
 
 
 @dataclass
@@ -74,6 +81,30 @@ GNOME_MODS = [
         'Your disks with coloured usage bars in the top bar.',
         'drive-harddisk-symbolic', 'disk-enabled', ['disk'], 'extras'),
 ]
+
+def load_mods(source_root, schema_keys):
+    """The mods to show: mods.json if there is one, else the built-in list,
+    plus a plain card for any other "<prefix>-enabled" setting."""
+    mods = GNOME_MODS
+    if source_root:
+        try:
+            data = json.loads((Path(source_root) / 'gnome' / 'mods.json').read_text(encoding='utf-8'))
+            names = {f.name for f in fields(Mod)}
+            mods = [Mod(**{k: v for k, v in item.items() if k in names}) for item in data['mods']]
+        except (OSError, ValueError, KeyError, TypeError):
+            mods = GNOME_MODS
+    mods = [m for m in mods if m.switch_key in schema_keys]
+    known = {p for m in mods for p in m.prefixes} | {m.switch_key for m in mods}
+    for key in sorted(schema_keys):
+        if not key.endswith('-enabled') or key in known:
+            continue
+        prefix = key[:-len('-enabled')]
+        if prefix in known:
+            continue
+        name = prefix.replace('-', ' ').title()
+        mods.append(Mod(prefix, name, name, 'A new LinHawk mod.', 'application-x-addon-symbolic', key, [prefix]))
+    return mods
+
 
 # Settings the app never shows: written by the extension's own buttons.
 HIDDEN_KEYS = {'prefs-page', 'charging-preview'}
