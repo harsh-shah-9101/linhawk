@@ -13,7 +13,7 @@ from one real Windhawk setup.
 
 | Your desktop | Use | Status |
 |---|---|---|
-| **Ubuntu (GNOME)**, Fedora Workstation | [`gnome/`](gnome/README.md), a GNOME Shell extension | Early test build: genie animations, wobbly windows and 3D Alt+Tab. More mods are coming. |
+| **Ubuntu (GNOME)**, Fedora Workstation | [`gnome/`](gnome/README.md), a GNOME Shell extension | All enabled mods (beta) |
 | **KDE Plasma 6** (Kubuntu, Fedora KDE, …) | [`plasma/`](plasma/README.md): KWin effects, scripts and Plasma widgets | All enabled mods |
 
 ## Quick start: Ubuntu / GNOME

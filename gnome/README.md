@@ -1,7 +1,6 @@
 # LinHawk for GNOME (Ubuntu)
 
-> **⚠️ Beta, work in progress.** This is the first test build, and it has not
-> yet been run on a real GNOME desktop. Every file passes its syntax checks.
+> **⚠️ Beta.** This build has not been run on a real GNOME desktop yet. Every file passes its syntax checks.
 > If something misbehaves, run `bash uninstall.sh` and log out to get stock
 > GNOME back. Please [open an issue](https://github.com/harsh-shah-9101/linhawk/issues)
 > and include the output of
@@ -12,18 +11,24 @@ settings match one real Windhawk setup.
 
 ## Status
 
-| Mod | GNOME status |
+| Windhawk mod | What you get on GNOME |
 |---|---|
-| macOS Minimize Animation (genie minimize, restore, close; zoom or genie open) | ✅ in this build |
-| Wobbly Windows (High preset: stiffness 3, drag 92, move factor 20) | ✅ in this build |
-| Alt+Tab Flip 3D (iTab, Cover Flow and Flip 3D styles) | ✅ in this build |
-| macOS Style Dock + Taskbar Dock Animation | 🚧 next |
-| Mac Island Dock (media island) | 🚧 next |
-| Charging Animation | 🚧 next |
-| Monitor Rounded Edges | 🚧 next |
-| Translucent Windows | 🚧 next |
-| Mac Magnifying Cursor (shake to find) | 🚧 next |
-| Modern Run Dialog (Super+R) | 🚧 next |
+| macOS Minimize Animation | Genie minimize into the dock icon, genie restore, genie close (up), zoom or genie open |
+| Wobbly Windows | Jelly windows while dragging (High preset: stiffness 3, drag 92, move factor 20) |
+| Alt+Tab Flip 3D | 3D switcher: iTab (floor + reflections), Cover Flow, Flip 3D |
+| macOS Style Dock + Taskbar Dock Animation | Floating dock: magnification 130 %, bounce, running dots, menus, auto-hide |
+| Mac Island Dock | Dynamic-Island media pill in the top bar (any MPRIS player) |
+| Charging Animation | Ripple / linear wave / edge glow / energy fill + battery card |
+| Monitor Rounded Edges | 10 px rounded screen corners with a 1 px hairline |
+| Translucent Windows | 97 % focused / 88 % other windows (no blur, see below) |
+| Mac Magnifying Cursor | Shake the mouse and the pointer grows to 400 % |
+| Modern Run Dialog | Super+R opens a restyled run dialog |
+
+Every feature has its own switch in the settings.
+
+**Not the same as Windows:** GNOME Shell cannot blur what is behind an
+ordinary window cheaply, so translucent windows are see-through without the
+acrylic blur.
 
 ## Requirements
 
@@ -62,9 +67,18 @@ cd linhawk && git pull && bash gnome/install.sh
 
 Log out and back in after updating.
 
+## The dock
+
+The installer turns off the **Ubuntu Dock** (or Dash to Dock) so it does not
+sit on top of the LinHawk dock. `uninstall.sh` turns it back on. To keep your
+current dock instead, install with `bash install.sh --keep-dock`.
+
+Pinned apps are your GNOME favourites. Right-click an icon to keep it in the
+dock or remove it.
+
 ## What to try
 
-- **Minimize** a window. It pours into its spot in the Ubuntu Dock (genie).
+- **Minimize** a window. It pours into its own dock icon (genie).
   Click the dock icon and it flows back out.
 - **Close** a window. It is sucked up into the top edge.
 - **Open** an app. It zooms in with a small overshoot.
@@ -75,6 +89,15 @@ Log out and back in after updating.
   mouse wheel move through them, Q closes the selected window, and Esc
   cancels. Release Alt to switch. Change the style to Cover Flow or Flip 3D in
   the settings.
+- **Hover the dock.** The icons magnify under the pointer. Click an app to
+  launch it (it bounces), click the focused app to minimize it, middle-click
+  to open a new window, and right-click for the window list and pin/quit.
+- **Play music** in Spotify, Firefox or Rhythmbox. A black pill appears in the
+  top bar with dancing bars. Hover it for the title and the play controls.
+- **Plug the charger in or out**, or open the settings and press
+  *Charging → Preview*.
+- **Shake the mouse** quickly left and right. The pointer grows.
+- Press **Super+R** and type a command.
 
 ## Uninstall
 

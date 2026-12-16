@@ -10,6 +10,13 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {WindowAnimations} from './modules/windowAnimations.js';
 import {Wobbly} from './modules/wobbly.js';
 import {AltTab} from './modules/altTab.js';
+import {Dock} from './modules/dock.js';
+import {Island} from './modules/island.js';
+import {Charging} from './modules/charging.js';
+import {ScreenCorners} from './modules/screenCorners.js';
+import {Translucent} from './modules/translucent.js';
+import {ShakeCursor} from './modules/shakeCursor.js';
+import {RunDialog} from './modules/runDialog.js';
 
 // prefix: settings keys starting with "<prefix>-" belong to the module.
 // enabledKey: null = always on (the module checks its own keys live).
@@ -17,7 +24,17 @@ const MODULES = [
     {name: 'windowAnimations', Class: WindowAnimations, prefixes: ['genie', 'open', 'animation'], enabledKey: null},
     {name: 'wobbly', Class: Wobbly, prefixes: ['wobbly'], enabledKey: 'wobbly-enabled'},
     {name: 'altTab', Class: AltTab, prefixes: ['alttab'], enabledKey: 'alttab-enabled'},
+    {name: 'dock', Class: Dock, prefixes: ['dock'], enabledKey: 'dock-enabled'},
+    {name: 'island', Class: Island, prefixes: ['island'], enabledKey: 'island-enabled'},
+    {name: 'charging', Class: Charging, prefixes: ['charging'], enabledKey: 'charging-enabled'},
+    {name: 'corners', Class: ScreenCorners, prefixes: ['corners'], enabledKey: 'corners-enabled'},
+    {name: 'translucent', Class: Translucent, prefixes: ['translucent'], enabledKey: 'translucent-enabled'},
+    {name: 'shake', Class: ShakeCursor, prefixes: ['shake'], enabledKey: 'shake-enabled'},
+    {name: 'run', Class: RunDialog, prefixes: ['run'], enabledKey: 'run-enabled'},
 ];
+
+// Keys a running module reacts to by itself (no restart).
+const LIVE_KEYS = ['charging-preview'];
 
 export default class LinHawkExtension extends Extension {
     enable() {
@@ -68,6 +85,8 @@ export default class LinHawkExtension extends Extension {
     }
 
     _onChanged(key) {
+        if (LIVE_KEYS.includes(key))
+            return;
         const module = MODULES.find(m => m.prefixes.some(p => key.startsWith(`${p}-`)));
         if (!module || (!module.enabledKey && this._running.has(module.name)))
             return;

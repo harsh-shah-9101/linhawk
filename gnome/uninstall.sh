@@ -14,6 +14,15 @@ fi
 
 rm -rf "$DEST"
 
+# Turn back on the docks install.sh turned off.
+STATE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/linhawk"
+if [ -f "$STATE_DIR/disabled-docks" ]; then
+    sort -u "$STATE_DIR/disabled-docks" | while read -r dock; do
+        if [ -n "$dock" ] && gnome-extensions enable "$dock" 2>/dev/null; then echo "Turned $dock back on."; fi
+    done
+    rm -f "$STATE_DIR/disabled-docks"
+fi
+
 if [ "${1:-}" = "--reset" ]; then
     dconf reset -f /org/gnome/shell/extensions/linhawk/
     echo "Settings reset."

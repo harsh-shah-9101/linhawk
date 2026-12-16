@@ -83,6 +83,8 @@
     <key name="charging-card-duration" type="i"><range min="500" max="15000"/><default>4000</default></key>
     <key name="charging-sound-plugged" type="s"><default>''</default></key>
     <key name="charging-sound-unplugged" type="s"><default>''</default></key>
+    <!-- Written by the Preview buttons in the settings ("plugged:<time>"). -->
+    <key name="charging-preview" type="s"><default>''</default></key>
 
     <!-- Monitor Rounded Edges -->
     <key name="corners-enabled" type="b"><default>true</default></key>

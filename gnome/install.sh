@@ -46,6 +46,23 @@ else
 fi
 gsettings set org.gnome.shell disable-user-extensions false
 
+# LinHawk has its own dock: turn off Ubuntu Dock / Dash to Dock so the two
+# do not overlap, and remember which ones were on so uninstall.sh can
+# turn them back on. Skip this with --keep-dock.
+STATE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/linhawk"
+mkdir -p "$STATE_DIR"
+if [ "${1:-}" != "--keep-dock" ]; then
+    for dock in ubuntu-dock@ubuntu.com dash-to-dock@micxgx.gmail.com; do
+        if gnome-extensions info "$dock" 2>/dev/null | grep -qiE 'state: (active|enabled)'; then
+            gnome-extensions disable "$dock" && echo "$dock" >> "$STATE_DIR/disabled-docks"
+            echo "Turned off $dock (uninstall.sh turns it back on)."
+        fi
+    done
+else
+    gsettings --schemadir "$DEST/schemas" set org.gnome.shell.extensions.linhawk dock-enabled false 2>/dev/null || \
+        echo "Turn the LinHawk dock off in its settings to keep your current dock."
+fi
+
 echo
 if [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
     echo "Log out and back in to load LinHawk (Wayland cannot restart GNOME Shell in place)."
