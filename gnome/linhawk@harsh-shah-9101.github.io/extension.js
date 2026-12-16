@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// LinHawk: Windhawk mods ported to GNOME Shell.
+// Every module is isolated: one that fails to start is logged and skipped,
+// the rest keep working. A module restarts when one of its settings changes.
+
+import GLib from 'gi://GLib';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+import {WindowAnimations} from './modules/windowAnimations.js';
+import {Wobbly} from './modules/wobbly.js';
+import {AltTab} from './modules/altTab.js';
+
+// prefix: settings keys starting with "<prefix>-" belong to the module.
+// enabledKey: null = always on (the module checks its own keys live).
+const MODULES = [
+    {name: 'windowAnimations', Class: WindowAnimations, prefixes: ['genie', 'open', 'animation'], enabledKey: null},
+    {name: 'wobbly', Class: Wobbly, prefixes: ['wobbly'], enabledKey: 'wobbly-enabled'},
+    {name: 'altTab', Class: AltTab, prefixes: ['alttab'], enabledKey: 'alttab-enabled'},
+];
+
+export default class LinHawkExtension extends Extension {
+    enable() {
+        this._settings = this.getSettings();
+        this._running = new Map();
+        this._pending = new Map();
+        for (const module of MODULES)
+            this._start(module);
+        this._settingsId = this._settings.connect('changed', (_s, key) => this._onChanged(key));
+    }
+
+    disable() {
+        if (this._settingsId)
+            this._settings.disconnect(this._settingsId);
+        this._settingsId = 0;
+        for (const id of this._pending.values())
+            GLib.source_remove(id);
+        this._pending.clear();
+        for (const module of [...MODULES].reverse())
+            this._stop(module);
+        this._running = null;
+        this._settings = null;
+    }
+
+    _start(module) {
+        if (module.enabledKey && !this._settings.get_boolean(module.enabledKey))
+            return;
+        try {
+            const instance = new module.Class(this._settings, this);
+            instance.enable();
+            this._running.set(module.name, instance);
+        } catch (e) {
+            console.error(`LinHawk: module ${module.name} failed to start: ${e.message}\n${e.stack}`);
+            this._stop(module);
+        }
+    }
+
+    _stop(module) {
+        const instance = this._running?.get(module.name);
+        if (!instance)
+            return;
+        this._running.delete(module.name);
+        try {
+            instance.disable();
+        } catch (e) {
+            console.error(`LinHawk: module ${module.name} failed to stop: ${e.message}`);
+        }
+    }
+
+    _onChanged(key) {
+        const module = MODULES.find(m => m.prefixes.some(p => key.startsWith(`${p}-`)));
+        if (!module || (!module.enabledKey && this._running.has(module.name)))
+            return;
+        // Debounce: sliders fire many changes per second.
+        const old = this._pending.get(module.name);
+        if (old)
+            GLib.source_remove(old);
+        this._pending.set(module.name, GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+            this._pending.delete(module.name);
+            this._stop(module);
+            this._start(module);
+            return GLib.SOURCE_REMOVE;
+        }));
+    }
+}

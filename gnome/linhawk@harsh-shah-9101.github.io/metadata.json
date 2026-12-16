@@ -1,0 +1,9 @@
+{
+  "uuid": "linhawk@harsh-shah-9101.github.io",
+  "name": "LinHawk",
+  "description": "Windhawk mods ported to GNOME: genie minimize, wobbly windows and a 3D Alt+Tab switcher (iTab, Cover Flow, Flip 3D). Beta.",
+  "shell-version": ["46", "47", "48", "49", "50"],
+  "url": "https://github.com/harsh-shah-9101/linhawk",
+  "settings-schema": "org.gnome.shell.extensions.linhawk",
+  "version-name": "0.1.0-beta"
+}

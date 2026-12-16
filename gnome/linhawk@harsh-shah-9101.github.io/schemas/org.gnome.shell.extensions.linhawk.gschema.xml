@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Defaults follow the Windhawk settings LinHawk was ported from. -->
+<schemalist gettext-domain="linhawk">
+  <schema id="org.gnome.shell.extensions.linhawk" path="/org/gnome/shell/extensions/linhawk/">
+
+    <!-- Wobbly Windows -->
+    <key name="wobbly-enabled" type="b"><default>true</default></key>
+    <key name="wobbly-stiffness" type="i"><range min="1" max="100"/><default>3</default></key>
+    <key name="wobbly-drag" type="i"><range min="1" max="100"/><default>92</default></key>
+    <key name="wobbly-move-factor" type="i"><range min="1" max="25"/><default>20</default></key>
+
+    <!-- macOS Minimize Animation -->
+    <key name="genie-minimize-enabled" type="b"><default>true</default></key>
+    <key name="genie-duration" type="i"><range min="50" max="2000"/><default>450</default></key>
+    <key name="genie-close-enabled" type="b"><default>true</default></key>
+    <key name="genie-close-direction" type="s">
+      <choices><choice value="up"/><choice value="down"/><choice value="left"/><choice value="right"/></choices>
+      <default>'up'</default>
+    </key>
+    <key name="open-animation" type="s">
+      <choices><choice value="none"/><choice value="zoom"/><choice value="genie"/></choices>
+      <default>'zoom'</default>
+    </key>
+    <key name="animation-excluded-classes" type="as"><default>[]</default></key>
+
+    <!-- Alt+Tab Flip 3D -->
+    <key name="alttab-enabled" type="b"><default>true</default></key>
+    <key name="alttab-style" type="s">
+      <choices><choice value="itab"/><choice value="coverflow"/><choice value="flip3d"/></choices>
+      <default>'itab'</default>
+    </key>
+    <key name="alttab-duration" type="i"><range min="80" max="1500"/><default>420</default></key>
+    <key name="alttab-current-workspace" type="b"><default>true</default></key>
+    <key name="alttab-dim" type="i"><range min="0" max="100"/><default>25</default></key>
+
+    <!-- macOS Style Dock + Taskbar Dock Animation -->
+    <key name="dock-enabled" type="b"><default>true</default></key>
+    <key name="dock-icon-size" type="i"><range min="24" max="128"/><default>50</default></key>
+    <key name="dock-icon-spacing" type="i"><range min="0" max="40"/><default>8</default></key>
+    <key name="dock-max-scale" type="i"><range min="100" max="250"/><default>130</default></key>
+    <key name="dock-effect-radius" type="i"><range min="20" max="400"/><default>100</default></key>
+    <key name="dock-autohide" type="s">
+      <choices><choice value="never"/><choice value="dodge"/><choice value="always"/></choices>
+      <default>'dodge'</default>
+    </key>
+    <key name="dock-show-launchpad" type="b"><default>true</default></key>
+    <key name="dock-bounce" type="b"><default>true</default></key>
+    <key name="dock-click-minimizes" type="b"><default>true</default></key>
+    <key name="dock-background-opacity" type="i"><range min="0" max="100"/><default>55</default></key>
+
+    <!-- Mac Island Dock / Dynamic Island -->
+    <key name="island-enabled" type="b"><default>true</default></key>
+    <key name="island-expand-on-hover" type="b"><default>true</default></key>
+    <key name="island-show-media" type="b"><default>true</default></key>
+
+    <!-- Charging Animation -->
+    <key name="charging-enabled" type="b"><default>true</default></key>
+    <key name="charging-effect" type="s">
+      <choices><choice value="ripple"/><choice value="linearwave"/><choice value="edgeglow"/><choice value="energyfill"/></choices>
+      <default>'ripple'</default>
+    </key>
+    <key name="charging-when-plugged" type="b"><default>true</default></key>
+    <key name="charging-when-unplugged" type="b"><default>true</default></key>
+    <key name="charging-color-mode" type="s">
+      <choices><choice value="accent"/><choice value="rainbow"/><choice value="custom"/></choices>
+      <default>'accent'</default>
+    </key>
+    <key name="charging-plugged-color" type="s"><default>'#4285F4'</default></key>
+    <key name="charging-unplugged-color" type="s"><default>'#EA4335'</default></key>
+    <key name="charging-reverse-unplug" type="b"><default>true</default></key>
+    <key name="charging-origin" type="s">
+      <choices>
+        <choice value="topleft"/><choice value="top"/><choice value="topright"/>
+        <choice value="left"/><choice value="center"/><choice value="right"/>
+        <choice value="bottomleft"/><choice value="bottom"/><choice value="bottomright"/>
+      </choices>
+      <default>'bottom'</default>
+    </key>
+    <key name="charging-strength" type="i"><range min="0" max="40"/><default>16</default></key>
+    <key name="charging-duration" type="i"><range min="300" max="5000"/><default>1650</default></key>
+    <key name="charging-dim" type="i"><range min="0" max="90"/><default>0</default></key>
+    <key name="charging-card" type="b"><default>true</default></key>
+    <key name="charging-card-duration" type="i"><range min="500" max="15000"/><default>4000</default></key>
+    <key name="charging-sound-plugged" type="s"><default>''</default></key>
+    <key name="charging-sound-unplugged" type="s"><default>''</default></key>
+
+    <!-- Monitor Rounded Edges -->
+    <key name="corners-enabled" type="b"><default>true</default></key>
+    <key name="corners-radius" type="i"><range min="0" max="500"/><default>10</default></key>
+    <key name="corners-squircle" type="b"><default>false</default></key>
+    <key name="corners-color" type="s"><default>'#000000'</default></key>
+    <key name="corners-border" type="i"><range min="0" max="20"/><default>1</default></key>
+    <key name="corners-border-color" type="s"><default>'rgba(255,255,255,0.20)'</default></key>
+
+    <!-- Translucent Windows -->
+    <key name="translucent-enabled" type="b"><default>true</default></key>
+    <key name="translucent-active" type="i"><range min="10" max="100"/><default>97</default></key>
+    <key name="translucent-inactive" type="i"><range min="10" max="100"/><default>88</default></key>
+    <key name="translucent-excluded-classes" type="as">
+      <default>['mpv', 'vlc', 'totem', 'org.gnome.Totem', 'Showtime', 'obs', 'com.obsproject.Studio', 'steam', 'gimp', 'krita', 'firefox', 'firefox_firefox', 'google-chrome', 'chromium', 'brave-browser', 'org.gnome.Screenshot']</default>
+    </key>
+
+    <!-- Mac Magnifying Cursor -->
+    <key name="shake-enabled" type="b"><default>true</default></key>
+    <key name="shake-max-scale" type="i"><range min="150" max="800"/><default>400</default></key>
+    <key name="shake-threshold" type="i"><range min="800" max="6000"/><default>2500</default></key>
+
+    <!-- Modern Run Dialog -->
+    <key name="run-enabled" type="b"><default>true</default></key>
+    <key name="run-shortcut" type="as"><default>['&lt;Super&gt;r']</default></key>
+  </schema>
+</schemalist>
