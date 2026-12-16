@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- Background effect -->
+    <entry name="effectWhenPluggedIn" type="Bool"><default>true</default></entry>
+    <entry name="effectWhenUnplugged" type="Bool"><default>true</default></entry>
+    <!-- ripple, linearwave, edgeglow, energyfill -->
+    <entry name="animation" type="String"><default>ripple</default></entry>
+    <!-- accent, rainbow, custom -->
+    <entry name="pluggedInColorMode" type="String"><default>accent</default></entry>
+    <entry name="pluggedInColor" type="String"><default>#4285F4</default></entry>
+    <entry name="unpluggedColorMode" type="String"><default>accent</default></entry>
+    <entry name="unpluggedColor" type="String"><default>#EA4335</default></entry>
+    <!-- forwards, reverse -->
+    <entry name="unplugDirection" type="String"><default>reverse</default></entry>
+    <!-- topleft, top, topright, left, center, right, bottomleft, bottom, bottomright -->
+    <entry name="origin" type="String"><default>bottom</default></entry>
+    <entry name="strength" type="Int"><default>16</default></entry>
+    <entry name="duration" type="Int"><default>1650</default></entry>
+    <!-- smooth, linear, easein, easeout, easeinout -->
+    <entry name="motion" type="String"><default>smooth</default></entry>
+    <entry name="opacity" type="Int"><default>100</default></entry>
+    <entry name="dim" type="Int"><default>0</default></entry>
+    <!-- Sounds: absolute path of a .wav/.oga, empty for silence -->
+    <entry name="soundPluggedIn" type="String"><default></default></entry>
+    <entry name="soundUnplugged" type="String"><default></default></entry>
+    <!-- Battery card -->
+    <entry name="cardWhenPluggedIn" type="Bool"><default>true</default></entry>
+    <entry name="cardWhenUnplugged" type="Bool"><default>true</default></entry>
+    <!-- minimal, capsule -->
+    <entry name="cardStyle" type="String"><default>minimal</default></entry>
+    <entry name="cardDuration" type="Int"><default>4000</default></entry>
+    <entry name="cardDetails" type="Bool"><default>true</default></entry>
+  </group>
+</kcfg>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="">
+    <entry name="ActiveOpacity" type="Int">
+      <default>94</default>
+      <min>10</min>
+      <max>100</max>
+    </entry>
+    <entry name="InactiveOpacity" type="Int">
+      <default>86</default>
+      <min>10</min>
+      <max>100</max>
+    </entry>
+    <entry name="DialogOpacity" type="Int">
+      <default>96</default>
+      <min>10</min>
+      <max>100</max>
+    </entry>
+    <entry name="OnlyListed" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="Rules" type="String">
+      <default>org.kde.konsole=85/75; konsole=85/75; org.kde.dolphin=92/82; dolphin=92/82; org.kde.kate=92/82</default>
+    </entry>
+    <entry name="ExcludedClasses" type="String">
+      <default>mpv, vlc, org.kde.haruna, haruna, obs, com.obsproject.studio, steam, gamescope, krita, gimp, org.kde.kdenlive, firefox, chromium, google-chrome, brave-browser, org.kde.spectacle, xwaylandvideobridge</default>
+    </entry>
+  </group>
+</kcfg>

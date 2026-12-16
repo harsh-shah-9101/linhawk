@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "LinHawk contributors"
+            }
+        ],
+        "Description": "Translucent windows with per-application rules. Combine with KWin's Blur effect (or the Better Blur effect) for an acrylic look. Port of the Windhawk mod \"Translucent Windows\".",
+        "EnabledByDefault": false,
+        "Id": "linhawk_translucent",
+        "License": "GPL-3.0-or-later",
+        "Name": "LinHawk Translucent Windows",
+        "Version": "1.0.0"
+    },
+    "X-KDE-ConfigModule": "kwin/effects/configs/kcm_kwin4_genericscripted",
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

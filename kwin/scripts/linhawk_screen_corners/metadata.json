@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "LinHawk contributors"
+            }
+        ],
+        "Description": "Smooth rounded corners (circular or squircle) on every monitor, with an optional thin inner border and fullscreen awareness. Port of the Windhawk mod \"Monitor Rounded Edges\".",
+        "EnabledByDefault": false,
+        "Id": "linhawk_screen_corners",
+        "License": "GPL-3.0-or-later",
+        "Name": "LinHawk Rounded Screen Corners",
+        "Version": "1.0.0"
+    },
+    "X-KDE-ConfigModule": "kwin/effects/configs/kcm_kwin4_genericscripted",
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

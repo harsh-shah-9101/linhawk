@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "LinHawk contributors"
+            }
+        ],
+        "Category": "Appearance",
+        "Description": "Genie-style close (and optional open) animation that flows the window into a screen edge. Pairs with the built-in Magic Lamp effect for minimize/restore. Port of the Windhawk mod \"macOS Minimize Animation\".",
+        "EnabledByDefault": false,
+        "Id": "linhawk_genie",
+        "License": "GPL-3.0-or-later",
+        "Name": "LinHawk Genie Close",
+        "Version": "1.0.0"
+    },
+    "X-KDE-ConfigModule": "kwin/effects/configs/kcm_kwin4_genericscripted",
+    "X-KDE-Ordering": 60,
+    "X-KWin-Exclusive-Category": "toplevel-open-close-animation",
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="">
+    <entry name="Radius" type="Int">
+      <default>10</default>
+      <min>0</min>
+      <max>500</max>
+    </entry>
+    <entry name="Squircle" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="Color" type="Color">
+      <default>#000000</default>
+    </entry>
+    <entry name="BorderThickness" type="Int">
+      <default>1</default>
+      <min>0</min>
+      <max>20</max>
+    </entry>
+    <entry name="BorderColor" type="Color">
+      <default>#33ffffff</default>
+    </entry>
+    <entry name="HideInFullscreen" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="DynamicBorder" type="Bool">
+      <default>false</default>
+    </entry>
+  </group>
+</kcfg>

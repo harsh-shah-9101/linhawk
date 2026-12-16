@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "LinHawk contributors"
+            }
+        ],
+        "Description": "iTab: Cover Flow on a glossy black floor. Live windows stand on the floor and are reflected in it, side windows turned almost edge-on, title and app name centred below. Port of the \"iTab\" style of the Windhawk mod \"Alt+Tab Flip 3D\".",
+        "Id": "linhawk_itab",
+        "License": "GPL-3.0-or-later",
+        "Name": "LinHawk iTab",
+        "Version": "1.0.0"
+    }
+}

@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "LinHawk contributors"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "A black pill in the top bar, like the iPhone's Dynamic Island: shows the clock, or what is playing with live bars, and grows into media controls on hover. Port of the island of the Windhawk mods \"Mac Island Dock\" and \"Dynamic Island for Windows\".",
+        "Icon": "media-playback-start",
+        "Id": "org.linhawk.island",
+        "License": "GPL-3.0-or-later",
+        "Name": "LinHawk Island",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

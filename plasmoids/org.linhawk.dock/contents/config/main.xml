@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="launchers" type="StringList">
+      <label>Pinned applications (launcher URLs)</label>
+      <default>applications:org.kde.dolphin.desktop,preferred://browser,applications:org.kde.konsole.desktop,applications:org.kde.discover.desktop,applications:systemsettings.desktop</default>
+    </entry>
+    <entry name="iconSize" type="Int">
+      <label>Icon size at rest, in pixels</label>
+      <default>50</default>
+    </entry>
+    <entry name="iconSpacing" type="Int">
+      <label>Space between icons, in pixels</label>
+      <default>8</default>
+    </entry>
+    <entry name="maxScale" type="Int">
+      <label>Magnified size, in percent of the resting size</label>
+      <default>130</default>
+    </entry>
+    <entry name="effectRadius" type="Int">
+      <label>How far from the pointer icons still grow, in pixels</label>
+      <default>100</default>
+    </entry>
+    <entry name="animationDuration" type="Int">
+      <label>Grow / shrink animation, in milliseconds</label>
+      <default>150</default>
+    </entry>
+    <entry name="bounceOnLaunch" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="bounceOnAttention" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="showIndicators" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="onlyCurrentScreen" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="onlyCurrentDesktop" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="clickMinimizes" type="Bool">
+      <label>Clicking the active app minimizes it</label>
+      <default>true</default>
+    </entry>
+  </group>
+</kcfg>

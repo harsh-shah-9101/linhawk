@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "LinHawk contributors"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Plays a full-screen animation and a battery card, with an optional sound, when the charger is plugged in or unplugged. Invisible in the panel; right-click it in edit mode to test. Port of the Windhawk mod \"Charging Animation\".",
+        "Icon": "battery-charging",
+        "Id": "org.linhawk.charging",
+        "License": "GPL-3.0-or-later",
+        "Name": "LinHawk Charging Animation",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

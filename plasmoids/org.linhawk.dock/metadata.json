@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "LinHawk contributors"
+            }
+        ],
+        "Category": "Windows and Tasks",
+        "Description": "macOS-style dock: pinned apps and open windows with magnifying icons, running dots and a bounce on launch. Port of the Windhawk mods \"macOS Style Dock\" and \"Taskbar Dock Animation\".",
+        "Icon": "view-app-grid",
+        "Id": "org.linhawk.dock",
+        "License": "GPL-3.0-or-later",
+        "Name": "LinHawk Dock",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
