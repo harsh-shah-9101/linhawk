@@ -36,9 +36,9 @@
     <!-- macOS Style Dock + Taskbar Dock Animation (your Windhawk values) -->
     <key name="dock-enabled" type="b"><default>true</default></key>
     <key name="dock-icon-size" type="i"><range min="24" max="128"/><default>48</default></key>
-    <key name="dock-icon-spacing" type="i"><range min="0" max="40"/><default>10</default></key>
-    <key name="dock-padding-h" type="i"><range min="0" max="40"/><default>11</default></key>
-    <key name="dock-padding-v" type="i"><range min="0" max="40"/><default>10</default></key>
+    <key name="dock-icon-spacing" type="i"><range min="0" max="40"/><default>13</default></key>
+    <key name="dock-padding-h" type="i"><range min="0" max="40"/><default>14</default></key>
+    <key name="dock-padding-v" type="i"><range min="0" max="40"/><default>13</default></key>
     <key name="dock-max-scale" type="i"><range min="100" max="250"/><default>130</default></key>
     <key name="dock-effect-radius" type="i"><range min="20" max="400"/><default>100</default></key>
     <key name="dock-autohide" type="s">
@@ -62,23 +62,31 @@
       <default>'dark'</default>
     </key>
     <key name="dock-background-color" type="s"><default>'#333333'</default></key>
-    <key name="dock-background-opacity" type="i"><range min="0" max="100"/><default>35</default></key>
+    <key name="dock-background-opacity" type="i"><range min="0" max="100"/><default>15</default></key>
     <key name="dock-border" type="s">
       <choices><choice value="mac"/><choice value="standard"/><choice value="none"/></choices>
       <default>'mac'</default>
     </key>
     <key name="dock-corner-radius" type="i"><range min="0" max="50"/><default>30</default></key>
     <key name="dock-glow" type="i"><range min="0" max="100"/><default>9</default></key>
-    <key name="dock-shadow" type="b"><default>true</default></key>
+    <key name="dock-shadow" type="b"><default>false</default></key>
+    <key name="dock-liquid-glass" type="s">
+      <choices><choice value="reflection"/><choice value="off"/></choices>
+      <default>'reflection'</default>
+    </key>
+    <key name="dock-glass-depth" type="i"><range min="2" max="40"/><default>17</default></key>
+    <key name="dock-glass-strength" type="i"><range min="0" max="300"/><default>120</default></key>
+    <key name="dock-brightness-limit" type="i"><range min="10" max="100"/><default>80</default></key>
     <key name="dock-squircle-icons" type="b"><default>true</default></key>
     <key name="dock-tile-color" type="s">
-      <choices><choice value="dark"/><choice value="light"/><choice value="system"/><choice value="custom"/></choices>
-      <default>'dark'</default>
+      <choices><choice value="preferdark"/><choice value="auto"/><choice value="preferlight"/><choice value="dark"/><choice value="light"/><choice value="system"/><choice value="custom"/></choices>
+      <default>'preferdark'</default>
     </key>
     <key name="dock-tile-custom" type="s"><default>'#FFFFFF'</default></key>
     <key name="dock-tile-radius" type="i"><range min="0" max="50"/><default>24</default></key>
     <key name="dock-tile-sheen" type="i"><range min="0" max="100"/><default>15</default></key>
     <key name="dock-tile-shadow" type="i"><range min="0" max="100"/><default>26</default></key>
+    <key name="dock-tile-vibrance" type="i"><range min="0" max="200"/><default>125</default></key>
     <key name="dock-tooltips" type="b"><default>true</default></key>
     <key name="dock-tooltip-tail" type="b"><default>true</default></key>
     <key name="dock-tooltip-radius" type="i"><range min="0" max="50"/><default>50</default></key>

@@ -46,7 +46,7 @@
       "id": "dock",
       "name": "macOS Dock",
       "windhawk": "macOS Style Dock + Taskbar Dock Animation",
-      "description": "A floating dock with magnifying icons on squircle tiles, Files first, the Trash, bounces, indicators and hybrid auto-hide.",
+      "description": "A floating dock like your Windows one: a Liquid Glass squircle with the macOS border, magnifying icons on tiles (Prefer Dark), Files first, the Trash, bounces, indicators and hybrid auto-hide.",
       "icon": "user-bookmarks-symbolic",
       "switch_key": "dock-enabled",
       "prefixes": [

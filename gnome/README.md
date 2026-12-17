@@ -16,7 +16,7 @@ settings match one real Windhawk setup.
 | macOS Minimize Animation | Genie minimize into the dock icon, genie restore, genie close (up), zoom or genie open |
 | Wobbly Windows | Jelly windows while dragging (High preset: stiffness 3, drag 92, move factor 20) |
 | Alt+Tab Flip 3D | 3D switcher: iTab (floor + reflections), Cover Flow, Flip 3D |
-| macOS Style Dock + Taskbar Dock Animation | Floating dock: Files first, squircle icon tiles, Trash with divider, macOS border, magnification 130 %, bounce, mac / Windows 11 indicators, tooltips with a tail, hybrid auto-hide, own Dock Theme settings page |
+| macOS Style Dock + Taskbar Dock Animation | Floating dock: Liquid Glass squircle, Files first, Prefer Dark icon tiles, Trash with divider, macOS border, magnification 130 %, bounce, mac / Windows 11 indicators, tooltips with a tail, hybrid auto-hide, own Dock Theme settings page |
 | Mac Island Dock | Mac Island instead of GNOME's top bar: date and time, battery, control center, power, what is playing (any MPRIS player), bell, CPU / RAM / network, each opening its own panel (control center with Wi-Fi networks, Bluetooth, airplane mode, Do Not Disturb, night light, dark mode, brightness, sound; calendar; battery and power mode; media with each app's volume; notifications; power); Notch / Island / Bar styles; Black, Graphite, Light, Accent, Glass, Auto, Auto inverted, Custom and Vice themes; Liquid Glass; auto-hide to a line; own Island settings page |
 | Charging Animation | The desktop bends like water (GPU refraction ripple / linear wave, as in the Windows mod) or edge glow / energy fill, plus the Fluent Minimal battery card |
 | Monitor Rounded Edges | 10 px rounded screen corners with a 1 px hairline |
@@ -92,8 +92,13 @@ it to empty it). Auto-hide is *hybrid* by default, as in your Windhawk
 setup: the dock hides while a window is maximized and comes back when the
 pointer touches the bottom edge.
 
-GNOME Shell cannot round a background blur, so the dock uses a slightly more
-opaque background (35 %) instead of Windows' 15 % + blur.
+The dock looks like your Windows one: an Apple squircle in #333333 at 15 %,
+the macOS border (glows along the top and bottom, a dark line outside the
+sides) and Liquid Glass *Reflection*: its 17 px rim bends what is behind it.
+Icons sit on tiles the way the mod draws them: an icon that is a tile already
+fills it, any other shape sits at 72 % on a dark tile (a light one when its
+outline is dark), with vibrance, a sheen and lit edges. Everything is on the
+Dock Theme page.
 
 ## What to try
 

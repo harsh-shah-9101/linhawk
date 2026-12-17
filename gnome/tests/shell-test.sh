@@ -57,6 +57,26 @@ $LH island-volume true
 $LH island-volume-percent true
 $LH island-bell true
 $LH island-autohide false
+# The dock stays up (Liquid Glass is easier to see on a busy wallpaper).
+$LH dock-autohide never
+WALL="$HOME/linhawk-wall.svg"
+cat > "$WALL" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1d4e89"/><stop offset="0.5" stop-color="#7b2d8b"/><stop offset="1" stop-color="#e36414"/>
+  </linearGradient></defs>
+  <rect width="1920" height="1080" fill="url(#g)"/>
+  <g stroke="#ffffff" stroke-opacity="0.55" stroke-width="6">
+    <line x1="0" y1="960" x2="1920" y2="960"/><line x1="0" y1="1000" x2="1920" y2="1000"/>
+    <line x1="0" y1="1040" x2="1920" y2="1040"/>
+    <line x1="700" y1="900" x2="700" y2="1080"/><line x1="960" y1="900" x2="960" y2="1080"/>
+    <line x1="1220" y1="900" x2="1220" y2="1080"/>
+  </g>
+</svg>
+SVG
+gsettings set org.gnome.desktop.background picture-uri "file://$WALL"
+gsettings set org.gnome.desktop.background picture-uri-dark "file://$WALL"
+gsettings set org.gnome.desktop.background picture-options stretched
 
 # Run the shell the way Ubuntu does (Ubuntu Dock, AppIndicators, Yaru) when
 # the Ubuntu session is installed.
@@ -88,8 +108,11 @@ shot() {
 }
 # A close-up of the island (x y w h around the top centre).
 crop() {
+    area "$1" 660 0 600 90
+}
+area() {
     call --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.ScreenshotArea \
-        660 0 600 90 false "$OUT/$1.png" >/dev/null 2>&1 || echo "crop $1 failed"
+        "$2" "$3" "$4" "$5" false "$OUT/$1.png" >/dev/null 2>&1 || echo "area $1 failed"
     echo "--- $1"
 }
 step() { echo; echo "=== $1"; }
@@ -184,9 +207,16 @@ sleep 1
 shot 09-after-alttab
 
 step "dock"
-ev "$PRE move(960, 1075); 'ok'"
+ev "$PRE const d = L.getModule('dock'); JSON.stringify(d?._actor ? {x: d._actor.x, y: d._actor.y, w: d._actor.width, h: d._actor.height,
+  visible: d._actor.visible, glass: !!d._glass, glassW: d._glass?.width, plate: d._plate?.width,
+  tiles: d._slots.map(s => [s.kind, s.app?.get_id() ?? '', s.icon._inner === null ? 'tile' : 'fallback'])} : null)"
+ev "$PRE move(960, 600); 'away'"
+sleep 1
+area 10a-dock-close 460 940 1000 140
+ev "$PRE move(960, 1050); 'ok'"
 sleep 1.5
 shot 10-dock
+area 10b-dock-magnified 460 900 1000 180
 
 step "notifications"
 ev "JSON.stringify(Main.messageTray.getSources().flatMap(s => s.notifications.map(n => [n.title, n.body ?? n.bannerBodyText ?? ''])))"

@@ -170,17 +170,26 @@ export default class LinHawkPreferences extends ExtensionPreferences {
             spinRow(s, 'dock-background-opacity', 'Background opacity (%)', 0, 100),
             comboRow(s, 'dock-border', 'Border', [['mac', 'macOS style'], ['standard', 'Standard'], ['none', 'None']]),
             spinRow(s, 'dock-corner-radius', 'Corner radius (% of the height)', 0, 50),
-            spinRow(s, 'dock-glow', 'Top glow (%)', 0, 100),
+            spinRow(s, 'dock-glow', 'Top and bottom glow (%)', 0, 100),
             switchRow(s, 'dock-shadow', 'Drop shadow'),
         ]);
-        group(theme, 'Squircle icons', 'Every icon on a macOS tile, lit from the top left.', [
+        group(theme, 'Liquid Glass', 'The rim of the dock bends what is behind it, like glass.', [
+            comboRow(s, 'dock-liquid-glass', 'Edge style', [['reflection', 'Reflection'], ['off', 'Off']]),
+            spinRow(s, 'dock-glass-depth', 'Edge depth (px)', 2, 40),
+            spinRow(s, 'dock-glass-strength', 'Edge strength (%)', 0, 300, 5),
+            spinRow(s, 'dock-brightness-limit', 'Brightness limit (%)', 10, 100),
+        ]);
+        group(theme, 'Squircle icons', 'Every icon on a tile, lit from the top left. An icon that is a tile ' +
+            'already fills it; any other shape sits on a dark tile, or a light one when its outline is dark.', [
             switchRow(s, 'dock-squircle-icons', 'Squircle icons'),
-            comboRow(s, 'dock-tile-color', 'Tile colour',
-                [['dark', 'Dark'], ['light', 'Light'], ['system', 'System'], ['custom', 'Custom']]),
+            comboRow(s, 'dock-tile-color', 'Tile colour', [
+                ['preferdark', 'Prefer dark'], ['auto', 'Automatic'], ['preferlight', 'Prefer light'],
+                ['dark', 'Dark'], ['light', 'Light'], ['system', 'System'], ['custom', 'Custom']]),
             colorRow(s, 'dock-tile-custom', 'Custom tile colour'),
             spinRow(s, 'dock-tile-radius', 'Corner radius (% of the icon)', 0, 50),
             spinRow(s, 'dock-tile-sheen', 'Sheen (%)', 0, 100),
             spinRow(s, 'dock-tile-shadow', 'Drop shadow (%)', 0, 100),
+            spinRow(s, 'dock-tile-vibrance', 'Vibrance (%)', 0, 200, 5),
         ]);
         group(theme, 'Tooltips', '', [
             switchRow(s, 'dock-tooltips', 'Show tooltips over icons'),

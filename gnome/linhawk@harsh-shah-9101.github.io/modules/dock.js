@@ -5,16 +5,20 @@
 //
 //  - Files first, then pinned apps, a divider, running apps, a divider and
 //    the Trash at the end (empty / full icon, right-click to empty it).
-//  - Every icon sits on a rounded macOS tile with a sheen, lit edges and a
-//    drop shadow ("Squircle Icons"), loaded at the fully magnified size so
-//    it stays sharp while it grows.
+//  - Every icon sits on a rounded tile like the mod's "Squircle Icons": an
+//    icon that is a tile already is cropped to fill it, any other shape is
+//    shrunk to 72 % onto a dark tile (a light one when its outline is dark),
+//    with vibrance 125, a sheen, lit edges and a drop shadow, drawn at the
+//    fully magnified size so it stays sharp while it grows.
 //  - Magnification with a cosine falloff (max 130 %, radius 100 px), as in
 //    Taskbar Dock Animation; neighbours are pushed aside and the dock
 //    stretches to fit.
 //  - Mac or Windows 11 activity indicators, launch / attention bounce,
 //    icons darken while pressed, pill tooltips with a tail.
-//  - The dock look ("Dock Color"): dark / light / system / accent / custom
-//    background, opacity, the macOS border, a top glow and a shadow.
+//  - The dock look ("Dock Color" + "Liquid Glass"): an Apple squircle in
+//    #333333 at 15 %, the MacOS Style border (glows along the top and bottom,
+//    a light line inside them, a dark line outside the sides) and Liquid
+//    Glass "Reflection": the 17 px rim refracts what is behind the dock.
 //  - Auto-hide: never, hybrid (hides while a window is maximized: your
 //    Windhawk setting), dodge (hides when a window touches it) or always.
 //    A hidden dock comes back when the pointer touches the bottom edge.
@@ -37,6 +41,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {getPointerWatcher} from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
 
 import {accentColor, addChrome, parseColor, removeChrome} from '../lib/util.js';
+import * as Look from './dockLook.js';
 
 const ANIM = 220;              // ms: show / hide and un-magnify
 const DIVIDER_WIDTH = 1;
@@ -128,6 +133,15 @@ export class Dock {
             height: this._pillH,
             y: this._extra,
         });
+        // Under the icons: the glass (what is behind, refracted) and the plate
+        // (tint, border and glows).
+        this._buildGlass();
+        this._platePad = this._theme.look.shadow ? 10 : 2;
+        this._plate = Look.canvas(1, 1, (cr, w, h) => {
+            const p = this._platePad;
+            Look.drawPlate(cr, w - 2 * p, h - 2 * p, p, this._theme.look);
+        });
+        this._actor.add_child(this._plate);
         this._actor.add_child(this._pill);
         addChrome(this._actor, {affectsInputRegion: true, affectsStruts: false});
 
@@ -160,6 +174,11 @@ export class Dock {
             return Clutter.EVENT_PROPAGATE;
         });
         this._actor.connect('notify::hover', () => this._queueVisibility());
+        this._actor.connect('notify::translation-y', () => this._syncGlass());
+        St.Settings.get().connectObject('notify::gtk-icon-theme', () => {
+            Look.forgetIcons();
+            this._queueRebuild();
+        }, this);
         this._pill.connect('notify::width', () => this._place());
 
         this._favorites.connectObject('changed', () => this._queueRebuild(), this);
@@ -213,6 +232,7 @@ export class Dock {
         global.workspace_manager.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
         Main.overview.disconnectObject(this);
+        St.Settings.get().disconnectObject(this);
         for (const actor of global.get_window_actors())
             actor.meta_window?.disconnectObject(this);
         this._closeMenu();
@@ -223,6 +243,9 @@ export class Dock {
         removeChrome(this._actor);
         this._actor = null;
         this._pill = null;
+        this._plate = null;
+        this._glass = null;
+        this._glassClone = null;
         this._slots = [];
     }
 
@@ -233,48 +256,33 @@ export class Dock {
         const kind = s.get_string('dock-background');
         let fill;
         if (kind === 'light' || (kind === 'system' && !dark))
-            fill = [0.96, 0.96, 0.96];
+            fill = [0.8, 0.8, 0.8];
         else if (kind === 'accent')
             fill = accentColor().slice(0, 3);
         else if (kind === 'custom')
             fill = parseColor(s.get_string('dock-background-color'), [0.2, 0.2, 0.2, 1]).slice(0, 3);
         else
-            fill = [0.12, 0.12, 0.13];
+            fill = [0.2, 0.2, 0.2];                 // #333333
         const none = kind === 'none';
-        const opacity = none ? 0 : s.get_int('dock-background-opacity') / 100;
-        const light = lightness(fill) > 0.55;
-        const radius = Math.round(this._pillH * s.get_int('dock-corner-radius') / 100);
-        const glow = s.get_int('dock-glow') / 100;
+        const opacityPercent = none ? 0 : s.get_int('dock-background-opacity');
+        const light = Look.lightnessOf(fill) > 0.55;
+        const look = {
+            fill,
+            opacity: opacityPercent / 100,
+            opacityPercent,
+            glass: s.get_string('dock-liquid-glass') !== 'off',
+            border: s.get_string('dock-border'),
+            glow: none ? 0 : s.get_int('dock-glow') / 100,
+            glowSize: 0.12,
+            radius: Math.round(this._pillH * s.get_int('dock-corner-radius') / 100),
+            shadow: s.get_boolean('dock-shadow'),
+        };
+        // Dots and dividers: lightness 0.9 at 125/255, dividers at 3/4 of it.
+        const ink = light ? [0.1, 0.1, 0.1] : [0.9, 0.9, 0.9];
+        const markAlpha = 125 / 255;
 
-        let pill = `border-radius: ${radius}px; padding: 0 ${Math.max(0, this._padX - Math.round(this._spacing / 2))}px; spacing: 0;`;
-        if (glow > 0 && !none) {
-            // Top glow fading into the dock colour (Dock Top Glow, 9 %).
-            const top = mix(fill, light ? [0, 0, 0] : [1, 1, 1], glow * 1.6);
-            pill += `background-gradient-direction: vertical; background-gradient-start: ${rgba(top, opacity)};` +
-                ` background-gradient-end: ${rgba(fill, opacity)};`;
-        } else {
-            pill += `background-color: ${rgba(fill, opacity)};`;
-        }
-        // MacOS border: a lit inner line, stronger on a more opaque dock,
-        // and a dark outer line. Standard: one line in the divider colour.
-        const border = s.get_string('dock-border');
-        const lineAlpha = 0.20 + 0.45 * Math.min(1, (s.get_int('dock-background-opacity')) / 30);
-        const shadow = s.get_boolean('dock-shadow');
-        if (border === 'mac') {
-            const lit = light ? [1, 1, 1] : mix(fill, [1, 1, 1], 0.55);
-            pill += `border: 1px solid ${rgba(lit, lineAlpha * (light ? 0.9 : 0.55))};`;
-            pill += shadow
-                ? 'box-shadow: 0 4px 16px 1px rgba(0, 0, 0, 0.32);'
-                : `box-shadow: 0 0 0 1px ${rgba([0, 0, 0], lineAlpha * 0.45)};`;
-        } else if (border === 'standard') {
-            pill += `border: 1px solid ${light ? 'rgba(0, 0, 0, 0.18)' : 'rgba(255, 255, 255, 0.22)'};`;
-            if (shadow)
-                pill += 'box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.30);';
-        } else if (shadow && !none) {
-            pill += 'box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.30);';
-        }
-
-        // Squircle tiles ("Prefer Dark" = #333333, light = #EEEEEE).
+        // Squircle tiles: "Prefer Dark" picks #333333 or #EEEEEE per icon;
+        // the fixed colours are used when an icon cannot be read.
         const tileKind = s.get_string('dock-tile-color');
         let tile;
         if (tileKind === 'light' || (tileKind === 'system' && !dark))
@@ -283,16 +291,72 @@ export class Dock {
             tile = parseColor(s.get_string('dock-tile-custom'), [1, 1, 1, 1]);
         else
             tile = parseColor('#333333');
-        const tileLight = lightness(tile) > 0.55;
 
         return {
-            pill,
-            mark: light ? 'rgba(0, 0, 0, 0.22)' : 'rgba(255, 255, 255, 0.28)',
-            dot: light ? 'rgba(0, 0, 0, 0.75)' : 'rgba(255, 255, 255, 0.85)',
+            pill: `padding: 0 ${Math.max(0, this._padX - Math.round(this._spacing / 2))}px; spacing: 0;`,
+            look,
+            mark: rgba(ink, markAlpha * 0.75),
+            dot: rgba(ink, markAlpha),
             accent: rgba(accentColor(), 1),
             tile: rgba(tile, 1),
-            tileLight,
+            tileColor: tile.slice(0, 3),
+            tileKind: tileKind === 'system' ? (dark ? 'dark' : 'light') : tileKind,
+            tileLight: lightness(tile) > 0.55,
         };
+    }
+
+    // Liquid Glass: a copy of the windows and the wallpaper, moved so it
+    // lines up with the screen, seen through the glass shader.
+    _buildGlass() {
+        const look = this._theme.look;
+        if (!look.glass)
+            return;
+        try {
+            const s = this._settings;
+            const glass = new St.Widget({reactive: false, clip_to_allocation: true, y: this._extra});
+            const clone = new Clutter.Clone({source: global.window_group, reactive: false});
+            glass.add_child(clone);
+            glass.add_effect_with_name('linhawk-glass', new Look.GlassEffect({
+                // The plate is a squircle: its corners reach further in.
+                radius: look.radius * 1.2,
+                rim: s.get_int('dock-glass-depth'),
+                strength: s.get_int('dock-glass-strength') / 100,
+                tint: [...look.fill, look.opacity],
+                cap: s.get_int('dock-brightness-limit') / 100,
+                blur: 1.8,
+            }));
+            this._actor.add_child(glass);
+            this._glass = glass;
+            this._glassClone = clone;
+        } catch (e) {
+            console.warn(`LinHawk dock: no Liquid Glass: ${e.message}`);
+            this._glass = null;
+            look.glass = false;
+        }
+    }
+
+    _syncGlass() {
+        if (!this._actor || !this._pill)
+            return;
+        const w = this._pill.width || this._pill.get_preferred_width(-1)[1];
+        const h = this._pillH;
+        if (this._plate) {
+            const p = this._platePad;
+            this._plate.set_position(-p, this._extra - p);
+            if (this._plate.width !== w + 2 * p || this._plate.height !== h + 2 * p) {
+                this._plate.set_size(w + 2 * p, h + 2 * p);
+                this._plate.queue_repaint();
+            }
+        }
+        if (!this._glass)
+            return;
+        this._glass.set_size(w, h);
+        const group = global.window_group;
+        const [gw, gh] = group.get_size();
+        this._glassClone.set_size(gw || global.stage.width, gh || global.stage.height);
+        const x = this._actor.x + this._actor.translation_x;
+        const y = this._actor.y + this._actor.translation_y + this._extra;
+        this._glassClone.set_position(group.x - x, group.y - y);
     }
 
     _tileStyle() {
@@ -399,13 +463,15 @@ export class Dock {
         this._queueIconGeometry();
     }
 
+    // The mod leaves 1.25 x the spacing between an icon and the line; the
+    // slots already bring half of it.
     get _dividerSpace() {
-        return Math.round(this._spacing * 0.5) * 2 + DIVIDER_WIDTH;
+        return Math.round(this._spacing * 0.75) * 2 + DIVIDER_WIDTH;
     }
 
     _divider() {
         const w = this._dividerSpace;
-        const height = Math.round(this._base * 0.75);
+        const height = this._pillH - 2 * Math.round(this._padY * 0.7);
         const box = new St.Widget({width: w, height: this._pillH});
         box._linhawkDivider = true;
         const line = new St.Widget({
@@ -421,6 +487,16 @@ export class Dock {
     _makeIcon(kind, app) {
         const full = this._full;
         const squircle = this._settings.get_boolean('dock-squircle-icons');
+        if (squircle && kind !== 'launchpad') {
+            let tile = null;
+            try {
+                tile = this._makeTile(kind === 'app' ? app.get_icon() : this._trashGIcon());
+            } catch (e) {
+                console.warn(`LinHawk dock tile: ${e.message}`);
+            }
+            if (tile)
+                return tile;
+        }
         const box = new St.Widget({width: full, height: full});
 
         let inner;
@@ -463,6 +539,68 @@ export class Dock {
         box.add_child(inner);
         box._inner = inner;
         return box;
+    }
+
+    _trashGIcon() {
+        return new Gio.ThemedIcon({name: this._trashFull ? 'user-trash-full' : 'user-trash'});
+    }
+
+    // One drawing: the drop shadow, the tile colour (for shapes), the icon
+    // (cropped to the tile when it is a tile already), then the sheen and
+    // the lit edges.
+    _makeTile(gicon) {
+        const info = Look.analyzeIcon(gicon);
+        if (!info)
+            return null;
+        const s = this._settings;
+        const t = this._full;
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const face = Look.facePicture(info, Math.round(t * scale), s.get_int('dock-tile-vibrance'));
+        if (!face)
+            return null;
+        const r = Math.round(t * s.get_int('dock-tile-radius') / 100);
+        const shadow = s.get_int('dock-tile-shadow') / 100;
+        const sheen = s.get_int('dock-tile-sheen') / 100;
+        const blur = 0.027 * t, drop = 0.0225 * t;
+        const m = Math.ceil(blur + drop) + 2;
+        const fill = info.tile ? null
+            : Look.tileFill(this._theme.tileKind, info.outline, this._theme.tileColor);
+
+        const box = new St.Widget({width: t, height: t});
+        const area = Look.canvas(t + 2 * m, t + 2 * m, cr => {
+            cr.translate(m, m);
+            if (shadow > 0) {
+                for (let i = 3; i >= 1; i--) {
+                    const g = blur * i / 3;
+                    Look.roundRect(cr, -g, drop - g, t + 2 * g, t + 2 * g, r + g);
+                    cr.setSourceRGBA(0, 0, 0, shadow / 3);
+                    cr.fill();
+                }
+            }
+            if (fill)
+                Look.drawTileBack(cr, t, r, fill);
+            cr.save();
+            Look.roundRect(cr, 0, 0, t, t, r);
+            cr.clip();
+            Look.drawFace(cr, face, t);
+            cr.restore();
+            Look.drawTileFront(cr, t, r, {sheen});
+        });
+        area.set_position(-m, -m);
+        box.add_child(area);
+        box._inner = null;
+        return box;
+    }
+
+    _swapIcon(entry) {
+        const old = entry.icon;
+        const icon = this._makeIcon(entry.kind, entry.app);
+        icon.set_pivot_point(0.5, 1);
+        icon.set_scale(old.scale_x, old.scale_y);
+        icon.set_position(old.x, old.y);
+        icon.translation_y = old.translation_y;
+        entry.slot.replace_child(old, icon);
+        entry.icon = icon;
     }
 
     _addSlot(kind, app = null) {
@@ -527,13 +665,16 @@ export class Dock {
             const w = focused ? Math.round(this._base * 0.35) : Math.round(this._base * 0.12);
             dot.style = `background-color: ${focused ? this._theme.accent : this._theme.dot}; border-radius: 2px;`;
             dot.set_size(w, 3);
+            dot.set_position(Math.round((slotW - dot.width) / 2),
+                this._pillH - Math.max(3, Math.round(this._padY / 2)) - Math.round(dot.height / 2));
         } else {
-            const d = Math.max(4, Math.round(this._base / 12));
+            // 4 px at the mod's 38 px icons, centred 0.4 x the padding up.
+            const d = Math.max(3, Math.round(4 * this._base / 38));
             dot.style = `background-color: ${this._theme.dot}; border-radius: ${d}px;`;
             dot.set_size(d, d);
+            dot.set_position(Math.round((slotW - d) / 2),
+                Math.round(this._pillH - 0.4 * this._padY - d / 2));
         }
-        dot.set_position(Math.round((slotW - dot.width) / 2),
-            this._pillH - Math.max(3, Math.round(this._padY / 2)) - Math.round(dot.height / 2));
     }
 
     _updateIndicators(animate) {
@@ -595,9 +736,13 @@ export class Dock {
                 } catch (e) {
                     this._trashFull = false;
                 }
-                const inner = this._trashSlot?.icon?._inner;
-                if (inner && this._pill)
+                if (!this._pill || !this._trashSlot)
+                    return;
+                const inner = this._trashSlot.icon?._inner;
+                if (inner)
                     inner.icon_name = this._trashFull ? 'user-trash-full' : 'user-trash';
+                else
+                    this._swapIcon(this._trashSlot);
             });
     }
 
@@ -647,6 +792,7 @@ export class Dock {
         this._hiddenOffset = this._pillH + this._gap + 6;
         if (this._hidden)
             this._actor.translation_y = this._hiddenOffset;
+        this._syncGlass();
     }
 
     _childWidth(c) {
