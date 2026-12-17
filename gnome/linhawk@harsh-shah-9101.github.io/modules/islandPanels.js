@@ -265,31 +265,50 @@ class Panel {
             reactive: true, can_focus: true,
             x: m.x, y: m.y, width: m.width, height: m.height,
         });
-        const radius = this.px(RADIUS);
-        const alpha = Math.min(1, t.alpha + 0.12);
+        this._radius = this.px(RADIUS);
+        // The island's own colour (the panel grows out of it), a little
+        // more opaque so that its contents read.
+        this._bgAlpha = Math.max(t.alpha, Math.min(1, t.alpha + 0.06));
+        this._theme = t;
         this._card = new St.Widget({
             reactive: true,
             layout_manager: new Clutter.BinLayout(),
-            style: `background-color: ${rgba(t.bg, alpha)}; border-radius: ${radius}px; ` +
-                `border: 1px solid ${t.light ? 'rgba(0, 0, 0, 0.10)' : 'rgba(255, 255, 255, 0.12)'}; ` +
-                `box-shadow: 0 ${this.px(10)}px ${this.px(34)}px rgba(0, 0, 0, ${t.light ? 0.22 : 0.45});`,
+            style: this._cardStyle(this._radius),
         });
         if (island._on('island-glass') && island._on('island-glass-light')) {
             const sheen = new St.DrawingArea({x_expand: true, y_expand: true});
-            sheen.connect('repaint', area => this._drawSheen(area, radius));
+            sheen.connect('repaint', area => this._drawSheen(area, this._shownRadius ?? this._radius));
             this._card.add_child(sheen);
+            this._sheen = sheen;
         }
+        // The contents, clipped to the shape while it grows (the card's
+        // shadow is outside it, so the card itself is not clipped).
+        this._clip = new St.Widget({
+            layout_manager: new Clutter.BinLayout(),
+            x_expand: true, y_expand: true,
+            clip_to_allocation: true,
+        });
         this._box = new St.BoxLayout({
             ...vertical(),
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.START,
             style: `padding: ${this.px(14)}px; spacing: ${this.px(10)}px; color: ${rgba(t.fg)}; ` +
                 `font-size: ${this.px(13)}px;`,
         });
-        this._card.add_child(this._box);
+        this._clip.add_child(this._box);
+        this._card.add_child(this._clip);
         this._root.add_child(this._card);
     }
 
     px(v) {
         return Math.round(v * this._k);
+    }
+
+    _cardStyle(radius) {
+        const t = this._theme;
+        return `background-color: ${rgba(t.bg, this._bgAlpha)}; border-radius: ${Math.round(radius)}px; ` +
+            `border: 1px solid ${t.light ? 'rgba(0, 0, 0, 0.10)' : 'rgba(255, 255, 255, 0.10)'}; ` +
+            `box-shadow: 0 ${this.px(10)}px ${this.px(34)}px rgba(0, 0, 0, ${t.light ? 0.22 : 0.45});`;
     }
 
     _ms(v) {
@@ -314,13 +333,111 @@ class Panel {
         this._root.connect('destroy', () => this._onDestroy());
         this._island._onPanel(true);
 
-        // Out from behind the pill, with a little bounce.
+        this._morph(true);
+    }
+
+    // Like the mod's panels: the island's shape stretches into the panel,
+    // sideways first with a little bounce (a spring of 0.55 s, damping
+    // 0.62), downwards 50 ms later straight to its size (0.65 s, no
+    // overshoot); its corners go from the pill's to 26 px; the contents
+    // fade in once it is 45 % down, sliding 10 px into place. Closing goes
+    // back into the island (0.42 s).
+    _morph(opening, onDone = null) {
         const card = this._card;
-        card.opacity = 0;
-        card.scale_x = 0.55;
-        card.scale_y = 0.3;
-        card.ease({opacity: 255, duration: this._ms(150), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-        card.ease({scale_x: 1, scale_y: 1, duration: this._ms(440), mode: Clutter.AnimationMode.EASE_OUT_BACK});
+        const m = this._monitor;
+        const [ix, iy] = this._island._actor.get_transformed_position();
+        const [iw, ih] = this._island._actor.get_transformed_size();
+        const from = {x: ix - m.x, y: iy - m.y, w: Math.max(iw, 1), h: Math.max(ih, 1), r: ih / 2};
+        if (!this._final) {
+            const [, natW] = card.get_preferred_width(-1);
+            const [, natH] = card.get_preferred_height(natW);
+            this._final = {x: card.x, y: card.y, w: natW, h: natH};
+        }
+        const to = {...this._final, r: this._radius};
+        // (The card has a 1 px border around its contents.)
+        this._box.set_size(Math.max(1, to.w - 2), Math.max(1, to.h - 2));
+        this._morphTimeline?.stop();
+
+        const spring = (t, seconds, damping) => {
+            if (t <= 0)
+                return 0;
+            if (damping >= 1) {
+                const w = 5.8 / seconds;
+                return 1 - Math.exp(-w * t) * (1 + w * t);
+            }
+            const w = 4 / (damping * seconds);
+            const wd = w * Math.sqrt(1 - damping * damping);
+            return 1 - Math.exp(-damping * w * t) * (Math.cos(wd * t) + damping * w / wd * Math.sin(wd * t));
+        };
+        const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+        const lerp = (a, b, t) => a + (b - a) * t;
+        const total = opening ? 0.75 : 0.42;
+        const startOpacity = card.opacity;
+
+        const frame = seconds => {
+            let tx, ty;
+            if (opening) {
+                tx = clamp(spring(seconds, 0.55, 0.62), -0.05, 1.08);
+                ty = clamp(spring(seconds - 0.05, 0.65, 1), -0.05, 1.08);
+            } else {
+                const k = 1 - ease(clamp(seconds / total, 0, 1));
+                tx = k;
+                ty = k;
+            }
+            const progress = clamp(ty, 0, 1);
+            const x = lerp(from.x, to.x, tx);
+            const w = Math.max(1, lerp(from.w, to.w, tx));
+            const y = lerp(from.y, to.y, ty);
+            const h = Math.max(1, lerp(from.h, to.h, ty));
+            card.set_position(Math.round(x), Math.round(y));
+            card.set_size(Math.round(w), Math.round(h));
+            const r = clamp(lerp(from.r, to.r, progress), 0, Math.min(w, h) / 2);
+            this._shownRadius = r;
+            card.style = this._cardStyle(r);
+            const contents = clamp((progress - 0.45) / 0.55, 0, 1);
+            this._box.opacity = Math.round(255 * contents);
+            this._box.translation_y = -(1 - progress) * this.px(10);
+            card.opacity = opening
+                ? Math.round(255 * clamp(seconds / 0.08, 0, 1))
+                : Math.round(startOpacity * clamp((1 - seconds / total) / 0.25, 0, 1));
+        };
+
+        const finish = () => {
+            this._morphTimeline = null;
+            if (opening) {
+                frame(10);
+                // Free again to follow its contents (another page).
+                card.set_size(-1, -1);
+                this._box.set_size(-1, -1);
+                this._box.translation_y = 0;
+                this._box.opacity = 255;
+                card.opacity = 255;
+                this._shownRadius = this._radius;
+                card.style = this._cardStyle(this._radius);
+            }
+            onDone?.();
+        };
+
+        if (this._island._ms(1000) <= 0 || !card.get_stage()) {
+            finish();
+            return;
+        }
+        const duration = Math.max(1, Math.round(total * 1000 / this._speed));
+        const timeline = new Clutter.Timeline({actor: card, duration});
+        timeline.connect('new-frame', () => {
+            try {
+                frame(timeline.get_elapsed_time() / 1000 * this._speed);
+            } catch (e) {
+                timeline.stop();
+            }
+        });
+        timeline.connect('stopped', () => {
+            if (this._morphTimeline === timeline)
+                finish();
+        });
+        this._morphTimeline = timeline;
+        frame(0);
+        timeline.start();
     }
 
     close(instant = false) {
@@ -334,11 +451,20 @@ class Panel {
             return;
         }
         this._root.reactive = false;
-        this._card.ease({
-            opacity: 0, scale_x: 0.8, scale_y: 0.55,
-            duration: this._ms(180), mode: Clutter.AnimationMode.EASE_IN_CUBIC,
-            onStopped: () => this._root.destroy(),
-        });
+        if (this._morphTimeline) {
+            const t = this._morphTimeline;
+            this._morphTimeline = null;
+            t.stop();
+        }
+        const [, natW] = this._card.get_preferred_width(-1);
+        const [, natH] = this._card.get_preferred_height(natW);
+        this._final = {x: this._card.x, y: this._card.y,
+            w: this._card.width || natW, h: this._card.height || natH};
+        try {
+            this._morph(false, () => this._root.destroy());
+        } catch (e) {
+            this._root.destroy();
+        }
     }
 
     _popModal() {
@@ -420,7 +546,6 @@ class Panel {
         const x = clamp(Math.round(anchor - m.x - natW / 2), 10, Math.max(10, m.width - natW - 10));
         const y = r.y + r.h - m.y + this.px(GAP);
         this._card.set_position(x, y);
-        this._card.set_pivot_point(clamp((anchor - m.x - x) / Math.max(natW, 1), 0, 1), 0);
     }
 
     _drawSheen(area, radius) {

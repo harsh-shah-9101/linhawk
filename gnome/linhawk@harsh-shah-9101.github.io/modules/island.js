@@ -9,7 +9,7 @@
 // GNOME's top bar is hidden (an option) and the island is the top of the
 // screen, like on Windows. Each item opens the island's own panel under it
 // (modules/islandPanels.js), none of GNOME's menus: the clock the calendar,
-// the gear the control center, the battery its panel, the cover what's
+// the switches icon the control center, the battery its panel, the cover what's
 // playing, the power button lock / sleep / log out / restart / power off,
 // right-click the island's menu. Hover it and it springs open with the
 // title and controls.

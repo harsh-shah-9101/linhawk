@@ -127,6 +127,16 @@ crop 02c-island-item-hover
 ev "$PRE move(960, 400); 'away'"
 sleep 0.5
 
+step "island panel opening (mid-animation)"
+ev "$PRE const i = L.getModule('island'); i._panels.toggle('control', null); 'opening'"
+sleep 0.15
+shot 03a-panel-opening
+sleep 1.2
+ev "$PRE L.getModule('island')._panels.close(); 'closing'"
+sleep 0.15
+shot 03b-panel-closing
+sleep 0.8
+
 for panel in control sound calendar battery power menu; do
     step "island panel: $panel"
     ev "$PRE const i = L.getModule('island'); i._panels.toggle('$panel', null); JSON.stringify({open: i._panels.isOpen})"

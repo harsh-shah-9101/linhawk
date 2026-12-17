@@ -117,7 +117,7 @@ opaque background (35 %) instead of Windows' 15 % + blur.
   overview; turn this off in Island settings). After 5 seconds away it
   shrinks to a thin line; move the mouse to the top centre (or click the
   line) and it springs back. Each item opens its own panel under it: the
-  time the calendar, the gear the control center (Wi-Fi networks,
+  time the calendar, the switches icon the control center (Wi-Fi networks,
   Bluetooth, brightness, sound...), the battery, the power button. Press
   Esc or click outside to close it; right-click the island for its menu.
 - **Play music** in Spotify, Firefox or Rhythmbox. The island shows the cover

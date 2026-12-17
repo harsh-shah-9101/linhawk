@@ -59,7 +59,7 @@
       "id": "island",
       "name": "Mac Island",
       "windhawk": "Mac Island Dock",
-      "description": "The top of the screen like on Windows: a notch, island or bar instead of GNOME's top bar; its own control center, calendar, battery, media, notifications and power panels; 9 themes, Liquid Glass, auto-hide to a line.",
+      "description": "The top of the screen like on Windows: a notch, island or bar instead of GNOME's top bar; Windows' item order and thin Fluent-style icons; its own control center, sound, calendar, battery, media, notifications and power panels that grow out of the island; 9 themes, Liquid Glass, auto-hide to a line.",
       "icon": "view-pin-symbolic",
       "switch_key": "island-enabled",
       "prefixes": [
