@@ -32,7 +32,10 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getPointerWatcher} from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
 
+import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
+
 import {accentColor, addChrome, parseColor, removeChrome, trackChrome, vertical} from '../lib/util.js';
+import {makeIcon} from './islandIcons.js';
 import {PanelHost} from './islandPanels.js';
 
 const MPRIS_PREFIX = 'org.mpris.MediaPlayer2.';
@@ -44,6 +47,7 @@ const PILL_HEIGHT = 30;
 const PADDING = 12;
 const SPACING = 6;
 const ICON = 15;
+const ICON_SLOT = 26;
 const TEXT = 13;
 const LINE_WIDTH = 72;
 const LINE_HEIGHT = 5;
@@ -204,6 +208,8 @@ export class Island {
         Main.panel.connectObject('notify::height', () => this._relayout(false), this);
 
         this._watchPlayers();
+        if (this._volumeItem)
+            this._watchVolume();
         if (this._on('island-battery'))
             this._watchBattery();
 
@@ -254,6 +260,11 @@ export class Island {
             p.destroy();
         this._players.clear();
         this._current = null;
+        this._mixer?.disconnectObject(this);
+        this._sink?.disconnectObject(this);
+        this._mixer = this._sink = null;
+        this._volumeItem = this._volumeIcon = this._volumeText = null;
+        this._icons = [];
         this._batteryCancel?.cancel();
         this._battery?.disconnectObject(this);
         this._battery = null;
@@ -333,13 +344,29 @@ export class Island {
         this._theme = this._makeTheme();
         if (this._style === 'bar')
             this._paintBar();
+        this._themeClass();
         this._relayout(false);
         this._bg.queue_repaint();
+        for (const icon of this._icons ?? [])
+            icon.queue_repaint();
     }
 
+    // Texts like the mod's: semibold, 13 px, figures of one width; 6 px
+    // between items (2 px here: each item's hover capsule reaches 2 px past
+    // its slot on both sides).
     _contentStyle() {
         const t = this._theme;
-        return `color: ${rgba(t.fg)}; font-size: ${this._px(TEXT)}px; spacing: ${this._px(SPACING)}px;`;
+        return `color: ${rgba(t.fg, this._ink(0.95))}; font-size: ${this._px(TEXT)}px; font-weight: 600; ` +
+            `font-feature-settings: "tnum"; spacing: ${Math.max(0, this._px(SPACING) - 2 * this._px(2))}px;`;
+    }
+
+    // The hover capsule's colour follows the theme (see stylesheet.css).
+    _themeClass() {
+        if (!this._content)
+            return;
+        const light = !!this._theme.light;
+        this._content.remove_style_class_name(light ? 'linhawk-island-dark' : 'linhawk-island-light');
+        this._content.add_style_class_name(light ? 'linhawk-island-light' : 'linhawk-island-dark');
     }
 
     _paintBar() {
@@ -520,13 +547,29 @@ export class Island {
     }
 
     // ---- building -------------------------------------------------------------
-    _item(child, onClick, name = '') {
+    // An item: Windows lights a capsule behind it under the mouse (the slot,
+    // 4 px in from the pill's top and bottom, 2 px past its sides) and
+    // squeezes its icon when pressed.
+    _item(child, onClick, name = '', padX = null) {
+        const pad = padX ?? Math.round((this._px(ICON_SLOT) - this._px(ICON)) / 2) + this._px(2);
         const b = new St.Button({
             style_class: 'linhawk-island-item',
+            style: `padding: 0 ${pad}px; height: ${this._px(PILL_HEIGHT) - 2 * this._px(4)}px;`,
             child,
             y_align: Clutter.ActorAlign.CENTER,
             can_focus: true,
             accessible_name: name,
+        });
+        child.set_pivot_point(0.5, 0.5);
+        b.connect('notify::pressed', () => {
+            child.remove_transition('scale-x');
+            child.remove_transition('scale-y');
+            const down = b.pressed;
+            child.ease({
+                scale_x: down ? 0.82 : 1, scale_y: down ? 0.82 : 1,
+                duration: this._ms(down ? 90 : 320),
+                mode: down ? Clutter.AnimationMode.EASE_OUT_QUAD : Clutter.AnimationMode.EASE_OUT_BACK,
+            });
         });
         if (onClick)
             b.connect('clicked', () => onClick(b));
@@ -534,8 +577,24 @@ export class Island {
         return b;
     }
 
-    _icon(name, size = ICON) {
-        return new St.Icon({icon_name: name, icon_size: this._px(size), y_align: Clutter.ActorAlign.CENTER});
+    // A Fluent-style icon (modules/islandIcons.js) in the island's colours.
+    _glyph(kind, scale = 1, state = {}) {
+        const icon = makeIcon(kind, Math.round(this._px(ICON) * scale), s => this._iconColor(s), state);
+        this._icons.push(icon);
+        return icon;
+    }
+
+    _iconColor(state) {
+        if (state.charging && this._on('island-battery-charge-color'))
+            return [0.19, 0.82, 0.35, 0.95];
+        return [...this._theme.fg, this._ink(0.95)];
+    }
+
+    // Like the mod's Fg(): on a light background texts and icons get darker.
+    _ink(alpha) {
+        if (this._theme.light && alpha >= 0.35)
+            alpha = Math.min(1, 0.55 + alpha * 0.5);
+        return alpha;
     }
 
     _label(text = '', style = '') {
@@ -543,6 +602,7 @@ export class Island {
     }
 
     _build() {
+        this._icons = [];
         this._actor = new St.Widget({
             name: 'linhawkIsland',
             reactive: true,
@@ -561,56 +621,104 @@ export class Island {
             y_align: Clutter.ActorAlign.CENTER,
             style: this._contentStyle(),
         });
+        this._themeClass();
         this._actor.add_child(this._content);
         const c = this._content;
 
-        // Leading: what's playing, or the focused app.
-        this._art = this._item(new St.Bin(), b => this._panels.toggle('media', b), 'Now playing');
-        this._art.visible = false;
-        c.add_child(this._art);
+        // In the mod's order: the app in focus, the control center, the
+        // volume, the battery, the clock, the bell, what's playing, the
+        // power button, then the usage figures.
         this._appIcon = new St.Bin({y_align: Clutter.ActorAlign.CENTER, visible: false});
         c.add_child(this._appIcon);
 
-        // The clock.
-        this._clockLabel = this._label('', 'font-weight: bold;');
-        this._clock = this._item(this._clockLabel, b => this._panels.toggle('calendar', b), 'Calendar');
+        if (this._on('island-control-center')) {
+            c.add_child(this._item(this._glyph('control'),
+                b => this._panels.toggle('control', b), 'Control center'));
+        }
+
+        if (this._on('island-volume')) {
+            const volBox = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER});
+            this._volumeIcon = this._glyph('volume', 1, {level: 3});
+            this._volumeText = this._label('', `margin-left: ${this._px(1)}px;`);
+            this._volumeText.visible = false;
+            volBox.add_child(this._volumeIcon);
+            volBox.add_child(this._volumeText);
+            this._volumeItem = this._item(volBox, b => this._panels.toggle('sound', b), 'Volume');
+            this._volumeItem.reactive = true;
+            this._volumeItem.connect('scroll-event', (_a, event) => this._onVolumeScroll(event));
+            c.add_child(this._volumeItem);
+        }
+
+        // The battery glyph is low and wide: 1.2 times the others, like the
+        // mod's, its percentage close beside it.
+        this._batteryIcon = this._glyph('battery', 1.2, {percent: 100});
+        this._batteryText = this._label('', `margin-left: ${this._px(2)}px;`);
+        const batteryBox = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER});
+        batteryBox.add_child(this._batteryIcon);
+        batteryBox.add_child(this._batteryText);
+        this._batteryItem = this._item(batteryBox, b => this._panels.toggle('battery', b), 'Battery',
+            this._px(5));
+        this._batteryItem.visible = false;
+        c.add_child(this._batteryItem);
+
+        // The clock: semibold, figures of one width, AM/PM smaller; its slot
+        // 12 px wider than the text, like the mod's.
+        this._clockLabel = this._label('');
+        this._clockLabel.clutter_text.use_markup = true;
+        this._clock = this._item(this._clockLabel, b => this._panels.toggle('calendar', b), 'Calendar',
+            this._px(6) + this._px(2));
         this._clock.visible = this._on('island-clock');
         c.add_child(this._clock);
 
-        // Expanding part: what's playing with its controls.
+        if (this._on('island-bell')) {
+            const bellBox = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER, style: `spacing: ${this._px(2)}px;`});
+            this._bellIcon = this._glyph('bell');
+            this._bellCount = this._label('', `font-size: ${this._px(11)}px; font-weight: bold;`);
+            bellBox.add_child(this._bellIcon);
+            bellBox.add_child(this._bellCount);
+            c.add_child(this._item(bellBox, b => this._panels.toggle('notifications', b), 'Notifications'));
+            this._notifSettings.connectObject('changed::show-banners', () => this._syncBell(), this);
+        }
+
+        // What's playing: its cover (rounded), then the title and buttons
+        // when it opens, and the equaliser.
+        this._art = this._item(new St.Bin({y_align: Clutter.ActorAlign.CENTER}),
+            b => this._panels.toggle('media', b), 'Now playing');
+        this._art.visible = false;
+        c.add_child(this._art);
+
         this._details = new St.BoxLayout({
             y_align: Clutter.ActorAlign.CENTER,
             visible: false,
-            style: `spacing: ${this._px(4)}px;`,
+            style: `spacing: ${this._px(2)}px;`,
         });
         this._text = new St.BoxLayout({
             ...vertical(),
             y_align: Clutter.ActorAlign.CENTER,
-            style: `max-width: ${this._px(220)}px;`,
+            style: `max-width: ${this._px(220)}px; margin: 0 ${this._px(4)}px;`,
         });
-        this._title = this._label('', `font-weight: bold; font-size: ${this._px(12)}px;`);
-        this._artist = this._label('', `font-size: ${this._px(10.5)}px; color: rgba(127, 127, 127, 1);`);
+        this._title = this._label('', `font-size: ${this._px(12)}px;`);
+        this._artist = this._label('', `font-size: ${this._px(10.5)}px; font-weight: normal;`);
+        this._artist.opacity = 150;
         for (const l of [this._title, this._artist])
             l.clutter_text.ellipsize = 3;
         this._text.add_child(this._title);
         this._text.add_child(this._artist);
         this._details.add_child(this._text);
         this._controls = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER});
-        this._controls.add_child(this._item(this._icon('media-skip-backward-symbolic', 14),
-            () => this._current?.call('Previous')));
-        this._playIcon = this._icon('media-playback-pause-symbolic', 14);
-        this._controls.add_child(this._item(this._playIcon, () => this._current?.call('PlayPause')));
-        this._controls.add_child(this._item(this._icon('media-skip-forward-symbolic', 14),
-            () => this._current?.call('Next')));
+        this._controls.add_child(this._item(this._glyph('previous', 0.85), () => this._current?.call('Previous'),
+            'Previous'));
+        this._playIcon = this._glyph('play', 0.85, {playing: true});
+        this._controls.add_child(this._item(this._playIcon, () => this._current?.call('PlayPause'), 'Play or pause'));
+        this._controls.add_child(this._item(this._glyph('next', 0.85), () => this._current?.call('Next'), 'Next'));
         this._details.add_child(this._controls);
         c.add_child(this._details);
 
-        // The equaliser.
         this._bars = new St.BoxLayout({
             y_align: Clutter.ActorAlign.CENTER,
             visible: false,
             reactive: true,
-            style: `spacing: ${Math.max(1, this._px(2))}px;`,
+            style: `spacing: ${Math.max(1, this._px(2))}px; margin: 0 ${this._px(4)}px;`,
         });
         this._barActors = [];
         for (let i = 0; i < BARS; i++) {
@@ -638,36 +746,13 @@ export class Island {
             });
         });
 
+        if (this._on('island-power'))
+            c.add_child(this._item(this._glyph('power'), b => this._panels.toggle('power', b), 'Power'));
+
         // CPU, RAM, network speed.
-        this._usageLabel = this._label('', `font-size: ${this._px(11)}px;`);
+        this._usageLabel = this._label('', `font-size: ${this._px(11)}px; margin: 0 ${this._px(4)}px;`);
         this._usageLabel.visible = false;
         c.add_child(this._usageLabel);
-
-        // Control center, battery, bell, power.
-        if (this._on('island-control-center')) {
-            c.add_child(this._item(this._icon('emblem-system-symbolic'),
-                b => this._panels.toggle('control', b), 'Control center'));
-        }
-        this._batteryIcon = this._icon('battery-full-symbolic');
-        this._batteryText = this._label('', `font-size: ${this._px(12)}px;`);
-        const batteryBox = new St.BoxLayout({style: `spacing: ${this._px(3)}px;`});
-        batteryBox.add_child(this._batteryIcon);
-        batteryBox.add_child(this._batteryText);
-        this._batteryItem = this._item(batteryBox, b => this._panels.toggle('battery', b), 'Battery');
-        this._batteryItem.visible = false;
-        c.add_child(this._batteryItem);
-
-        if (this._on('island-bell')) {
-            const bellBox = new St.BoxLayout({style: `spacing: ${this._px(3)}px;`});
-            this._bellIcon = this._icon('preferences-system-notifications-symbolic');
-            this._bellCount = this._label('', `font-size: ${this._px(11)}px; font-weight: bold;`);
-            bellBox.add_child(this._bellIcon);
-            bellBox.add_child(this._bellCount);
-            c.add_child(this._item(bellBox, b => this._panels.toggle('notifications', b), 'Notifications'));
-            this._notifSettings.connectObject('changed::show-banners', () => this._syncBell(), this);
-        }
-        if (this._on('island-power'))
-            c.add_child(this._item(this._icon('system-shutdown-symbolic'), b => this._panels.toggle('power', b), 'Power'));
 
         // Right-click: the island's own menu; a click on the line opens it.
         this._actor.connect('button-release-event', (_a, event) => {
@@ -727,7 +812,7 @@ export class Island {
         if (format === 'system')
             format = this._interface.get_string('clock-format') === '24h' ? '24h' : '12h';
         const seconds = s.get_boolean('island-clock-seconds') ? ':%S' : '';
-        const time = format === '24h' ? `%H:%M${seconds}` : `%-l:%M${seconds} %p`;
+        const time = format === '24h' ? `%H:%M${seconds}` : `%-l:%M${seconds}`;
         const date = [];
         if (s.get_boolean('island-clock-weekday'))
             date.push('%a');
@@ -735,13 +820,80 @@ export class Island {
             date.push(s.get_string('island-date-order') === 'daymonth' ? '%-d %b' : '%b %-d');
         if (s.get_boolean('island-clock-year'))
             date.push('%Y');
-        const text = GLib.DateTime.new_now_local().format([...date, time].join('  ')) ?? '';
-        if (text !== this._clockLabel.text) {
-            const before = this._clockLabel.text.length;
-            this._clockLabel.text = text;
-            if (before !== text.length)
+        const now = GLib.DateTime.new_now_local();
+        // The date, two spaces, the time; with 12 hours AM/PM after it,
+        // smaller (the mod's SmallClockMarker).
+        const main = now.format([date.join(' '), time].filter(Boolean).join('  ')) ?? '';
+        const marker = format === '24h' ? '' : now.format('%p') ?? '';
+        const markup = GLib.markup_escape_text(main, -1) +
+            (marker ? ` <span size="smaller">${GLib.markup_escape_text(marker, -1)}</span>` : '');
+        if (markup !== this._clockMarkup) {
+            const before = this._clockMarkup?.length ?? 0;
+            this._clockMarkup = markup;
+            this._clockLabel.clutter_text.set_markup(markup);
+            if (before !== markup.length)
                 this._relayout(true);
         }
+    }
+
+    // ---- volume ------------------------------------------------------------------
+    _watchVolume() {
+        this._mixer = Volume.getMixerControl();
+        this._mixer.connectObject('default-sink-changed', () => this._bindSink(),
+            'state-changed', () => this._bindSink(), this);
+        this._bindSink();
+    }
+
+    _bindSink() {
+        this._sink?.disconnectObject(this);
+        this._sink = this._mixer?.get_default_sink() ?? null;
+        this._sink?.connectObject('notify::volume', () => this._syncVolume(),
+            'notify::is-muted', () => this._syncVolume(), this);
+        this._syncVolume();
+    }
+
+    // The mod's four glyphs: muted, then 0 to 3 waves.
+    _syncVolume() {
+        if (!this._volumeIcon)
+            return;
+        const sink = this._sink;
+        const max = this._mixer?.get_vol_max_norm() || 65536;
+        const v = sink ? sink.volume / max : 0;
+        const muted = !sink || sink.is_muted || v <= 0.001;
+        const level = v < 0.01 ? 0 : v < 0.34 ? 1 : v < 0.67 ? 2 : 3;
+        this._volumeIcon.set({muted, level});
+        const show = this._on('island-volume-percent') && !!sink;
+        const text = show ? `${Math.round(v * 100)}%` : '';
+        if (text !== this._volumeText.text || show !== this._volumeText.visible) {
+            this._volumeText.text = text;
+            this._volumeText.visible = show;
+            this._relayout(true);
+        }
+    }
+
+    // Scrolled, like on Windows: 2 % a step.
+    _onVolumeScroll(event) {
+        const sink = this._sink;
+        if (!sink)
+            return Clutter.EVENT_PROPAGATE;
+        const max = this._mixer.get_vol_max_norm();
+        let step = 0;
+        switch (event.get_scroll_direction()) {
+        case Clutter.ScrollDirection.UP: step = 1; break;
+        case Clutter.ScrollDirection.DOWN: step = -1; break;
+        case Clutter.ScrollDirection.SMOOTH: {
+            const [, dy] = event.get_scroll_delta();
+            step = -dy;
+            break;
+        }
+        }
+        if (!step)
+            return Clutter.EVENT_STOP;
+        sink.volume = Math.round(Math.max(0, Math.min(max, sink.volume + step * max * 0.02)));
+        if (sink.is_muted && step > 0)
+            sink.change_is_muted(false);
+        sink.push_volume();
+        return Clutter.EVENT_STOP;
     }
 
     // ---- battery ---------------------------------------------------------------
@@ -777,15 +929,11 @@ export class Island {
         const percent = Math.round(p.get_cached_property('Percentage')?.unpack() ?? 0);
         const state = p.get_cached_property('State')?.unpack() ?? 0;
         const charging = state === 1 || state === 4;   // charging, fully charged
-        this._batteryIcon.icon_name = p.get_cached_property('IconName')?.unpack() || 'battery-full-symbolic';
+        this._batteryIcon.set({percent, charging: state === 1});
         const showPercent = this._on('island-battery-percent');
         this._batteryText.text = showPercent ? `${percent}%` : '';
         this._batteryText.visible = showPercent;
-        const green = charging && this._on('island-battery-charge-color');
-        const low = !charging && percent <= 20;
-        const color = green ? 'color: #30d158;' : low ? 'color: #ff453a;' : '';
-        this._batteryIcon.style = color;
-        this._batteryText.style = `font-size: ${this._px(12)}px; ${color}`;
+        void charging;
         if (changed)
             this._relayout(true);
     }
@@ -796,7 +944,7 @@ export class Island {
             return;
         const count = this._indicator?.visible ? (this._indicator._count ?? 0) : 0;
         const dnd = !this._notifSettings.get_boolean('show-banners');
-        this._bellIcon.icon_name = dnd ? 'notifications-disabled-symbolic' : 'preferences-system-notifications-symbolic';
+        this._bellIcon.set({off: dnd});
         this._bellCount.text = count > 0 ? String(Math.min(count, 99)) : '';
         this._bellCount.visible = count > 0;
         this._relayout(true);
@@ -1126,8 +1274,7 @@ export class Island {
         this._title.text = player.title || player.identity;
         this._artist.text = player.artist;
         this._artist.visible = player.artist.length > 0;
-        this._playIcon.icon_name = player.status === 'Playing'
-            ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
+        this._playIcon.set({playing: player.status === 'Playing'});
         const key = `${player.busName}|${player.artUrl}`;
         if (this._artKey !== key) {
             this._artKey = key;

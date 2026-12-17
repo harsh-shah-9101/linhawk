@@ -125,6 +125,8 @@
     </key>
     <!-- What the island shows -->
     <key name="island-control-center" type="b"><default>true</default></key>
+    <key name="island-volume" type="b"><default>false</default></key>
+    <key name="island-volume-percent" type="b"><default>false</default></key>
     <key name="island-battery" type="b"><default>true</default></key>
     <key name="island-battery-percent" type="b"><default>true</default></key>
     <key name="island-battery-charge-color" type="b"><default>true</default></key>

@@ -250,6 +250,8 @@ export default class LinHawkPreferences extends ExtensionPreferences {
         ]);
         group(island, 'Items', '', [
             switchRow(s, 'island-control-center', 'Control center'),
+            switchRow(s, 'island-volume', 'Volume (scroll it to change)'),
+            switchRow(s, 'island-volume-percent', 'Volume percentage'),
             switchRow(s, 'island-battery', 'Battery'),
             switchRow(s, 'island-battery-percent', 'Battery percentage'),
             switchRow(s, 'island-battery-charge-color', 'Green while charging'),

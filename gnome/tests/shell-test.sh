@@ -50,6 +50,13 @@ gsettings set org.gnome.shell welcome-dialog-last-shown-version '999' 2>/dev/nul
 gsettings set org.gnome.desktop.interface enable-hot-corners false
 # Keep GNOME's own banners ("Screen Lock disabled") off the island.
 gsettings set org.gnome.desktop.notifications show-banners false
+# Dark style, like the user's desktop, and every island item on.
+gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+LH="gsettings --schemadir $HOME/.local/share/gnome-shell/extensions/$UUID/schemas set org.gnome.shell.extensions.linhawk"
+$LH island-volume true
+$LH island-volume-percent true
+$LH island-bell true
+$LH island-autohide false
 
 # Run the shell the way Ubuntu does (Ubuntu Dock, AppIndicators, Yaru) when
 # the Ubuntu session is installed.
@@ -77,6 +84,12 @@ ev() {
 shot() {
     call --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot \
         false false "$OUT/$1.png" >/dev/null 2>&1 || echo "screenshot $1 failed"
+    echo "--- $1"
+}
+# A close-up of the island (x y w h around the top centre).
+crop() {
+    call --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.ScreenshotArea \
+        660 0 600 90 false "$OUT/$1.png" >/dev/null 2>&1 || echo "crop $1 failed"
     echo "--- $1"
 }
 step() { echo; echo "=== $1"; }
@@ -107,8 +120,14 @@ step "island hover (move to the top centre)"
 ev "$PRE move(960, 4); 'ok'"
 sleep 1.5
 shot 02-island-hover
+crop 02b-island-close
+ev "$PRE const i = L.getModule('island'); const b = i._items.find(x => x.accessible_name === 'Control center'); const [x, y] = center(b); move(x, y); JSON.stringify({x, y})"
+sleep 0.8
+crop 02c-island-item-hover
+ev "$PRE move(960, 400); 'away'"
+sleep 0.5
 
-for panel in control calendar battery power menu; do
+for panel in control sound calendar battery power menu; do
     step "island panel: $panel"
     ev "$PRE const i = L.getModule('island'); i._panels.toggle('$panel', null); JSON.stringify({open: i._panels.isOpen})"
     sleep 1.2

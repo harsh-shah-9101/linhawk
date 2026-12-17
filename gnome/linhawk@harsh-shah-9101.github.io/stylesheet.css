@@ -60,17 +60,28 @@
    modules/island.js). These are the items inside it. */
 .linhawk-island-item {
     border-radius: 999px;
-    padding: 2px 5px;
     color: inherit;
-    transition-duration: 120ms;
+    transition-duration: 160ms;
 }
 
-.linhawk-island-item:hover {
-    background-color: rgba(127, 127, 127, 0.20);
+/* Windows' hover: the text colour at 16 % behind the item, its press a bit
+   stronger. */
+.linhawk-island-dark .linhawk-island-item:hover,
+.linhawk-island-dark .linhawk-island-item:focus {
+    background-color: rgba(255, 255, 255, 0.16);
 }
 
-.linhawk-island-item:active {
-    background-color: rgba(127, 127, 127, 0.32);
+.linhawk-island-dark .linhawk-island-item:active {
+    background-color: rgba(255, 255, 255, 0.24);
+}
+
+.linhawk-island-light .linhawk-island-item:hover,
+.linhawk-island-light .linhawk-island-item:focus {
+    background-color: rgba(0, 0, 0, 0.09);
+}
+
+.linhawk-island-light .linhawk-island-item:active {
+    background-color: rgba(0, 0, 0, 0.15);
 }
 
 .linhawk-island-menu .popup-menu-content {

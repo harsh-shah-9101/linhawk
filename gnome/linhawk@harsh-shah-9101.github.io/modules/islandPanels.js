@@ -570,6 +570,7 @@ class Panel {
             calendar: () => this._buildCalendar(),
             battery: () => this._buildBattery(),
             media: () => this._buildMedia(),
+            sound: () => this._buildSound(),
             notifications: () => this._buildNotifications(),
             power: () => this._buildPower(),
             menu: () => this._buildMenu(),
@@ -1191,6 +1192,17 @@ class Panel {
         this._box.add_child(this._row('window-new-symbolic', `Open ${player.identity || 'the player'}`, () => {
             player.raise();
             this._host.close(true);
+        }));
+    }
+
+    // The volume item's panel: the output, then each app's volume.
+    _buildSound() {
+        this._box.width = this.px(320);
+        this._addSound();
+        this._addMixer();
+        this._box.add_child(this._row('preferences-system-symbolic', 'Sound Settings', () => {
+            this._host.close(true);
+            Gio.Subprocess.new(['gnome-control-center', 'sound'], Gio.SubprocessFlags.NONE);
         }));
     }
 
