@@ -29,6 +29,8 @@ jobs:
 
       - name: Run LinHawk inside GNOME Shell
         run: |
+          mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+          mkdir -p /run/dbus && dbus-daemon --system --fork
           useradd -m tester || true
           cp -r . /home/tester/linhawk && chown -R tester /home/tester/linhawk
           su tester -c 'cd /home/tester/linhawk && OUT=/home/tester/out timeout 300 dbus-run-session -- bash gnome/tests/shell-test.sh' | tee shell-test.txt
