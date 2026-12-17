@@ -317,6 +317,11 @@ class Panel {
 
     open() {
         Main.uiGroup.add_child(this._root);
+        // Out from behind the pill: under the island (the modal grab still
+        // takes every click, see _onPress).
+        const islandActor = this._island._actor;
+        if (islandActor?.get_parent() === Main.uiGroup)
+            Main.uiGroup.set_child_below_sibling(this._root, islandActor);
         this._build();
         this._place();
 
