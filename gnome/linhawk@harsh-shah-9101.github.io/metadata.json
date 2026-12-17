@@ -5,5 +5,5 @@
   "shell-version": ["46", "47", "48", "49", "50"],
   "url": "https://github.com/harsh-shah-9101/linhawk",
   "settings-schema": "org.gnome.shell.extensions.linhawk",
-  "version-name": "0.7.0-beta"
+  "version-name": "0.7.1-beta"
 }
