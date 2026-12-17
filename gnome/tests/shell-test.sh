@@ -42,12 +42,23 @@ CONF
 fi
 
 # Install LinHawk and enable it before the shell starts.
-bash "$HERE/../install.sh" --keep-dock || true
+bash "$HERE/../install.sh" || true
 gsettings set org.gnome.shell enabled-extensions "['$UUID']"
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999' 2>/dev/null || true
+# The test pointer starts at 0,0: keep it from opening the overview.
+gsettings set org.gnome.desktop.interface enable-hot-corners false
+# Keep GNOME's own banners ("Screen Lock disabled") off the island.
+gsettings set org.gnome.desktop.notifications show-banners false
 
-gnome-shell --headless --wayland --virtual-monitor 1920x1080 --unsafe-mode \
+# Run the shell the way Ubuntu does (Ubuntu Dock, AppIndicators, Yaru) when
+# the Ubuntu session is installed.
+MODE=()
+if [ -f /usr/share/gnome-shell/modes/ubuntu.json ]; then
+    MODE=(--mode=ubuntu)
+    echo "Session mode: ubuntu"
+fi
+gnome-shell --headless --wayland --virtual-monitor 1920x1080 --unsafe-mode "${MODE[@]}" \
     > "$OUT/shell.log" 2>&1 &
 SHELL_PID=$!
 
@@ -84,6 +95,7 @@ const center = a => { const [x, y] = a.get_transformed_position(); const [w, h] 
 step "state"
 ev "Main.overview.hide(); 'ok'"
 sleep 2
+ev "JSON.stringify(Main.extensionManager.getUuids().map(u => [u, Main.extensionManager.lookup(u)?.state, String(Main.extensionManager.lookup(u)?.error ?? '')]))"
 ev "$PRE
 JSON.stringify({state: ext?.state, error: String(ext?.error ?? ''), running: L?._running ? [...L._running.keys()] : null,
   panelBoxVisible: Main.layoutManager.panelBox.visible,
@@ -115,7 +127,9 @@ ev "$PRE key(Clutter.KEY_Escape, true); key(Clutter.KEY_Escape, false); 'esc'"
 sleep 0.6
 
 step "Siri: press Super"
-ev "$PRE key(Clutter.KEY_Super_L, true); key(Clutter.KEY_Super_L, false); 'super'"
+ev "$PRE key(Clutter.KEY_Super_L, true); 'super down'"
+sleep 0.1
+ev "$PRE key(Clutter.KEY_Super_L, false); 'super up'"
 sleep 0.25
 shot 05-siri-intro
 sleep 1.2
@@ -144,6 +158,9 @@ step "dock"
 ev "$PRE move(960, 1075); 'ok'"
 sleep 1.5
 shot 10-dock
+
+step "notifications"
+ev "JSON.stringify(Main.messageTray.getSources().flatMap(s => s.notifications.map(n => [n.title, n.body ?? n.bannerBodyText ?? ''])))"
 
 step "LinHawk lines in the shell log"
 grep -n -i -E "linhawk|JS ERROR|TypeError|ReferenceError|SyntaxError|Gjs-CRITICAL|Extension .* had error" "$OUT/shell.log" | head -80

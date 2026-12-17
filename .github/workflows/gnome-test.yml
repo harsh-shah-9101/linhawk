@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ['ubuntu:24.04', 'ubuntu:25.10']
+        image: ['ubuntu:24.04', 'ubuntu:25.10', 'ubuntu:26.04']
     runs-on: ubuntu-24.04
     container: ${{ matrix.image }}
     steps:
@@ -24,7 +24,9 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends gnome-shell gnome-settings-daemon \
             libglib2.0-bin dbus dbus-user-session libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers \
-            adwaita-icon-theme fonts-cantarell zenity xwayland python3-dbusmock
+            adwaita-icon-theme fonts-cantarell zenity xwayland python3-dbusmock librsvg2-common \
+            ubuntu-session yaru-theme-gnome-shell yaru-theme-icon \
+            gnome-shell-extension-ubuntu-dock gnome-shell-extension-appindicator
           gnome-shell --version
 
       - name: Run LinHawk inside GNOME Shell

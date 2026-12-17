@@ -1111,13 +1111,19 @@ export class Siri {
         }, this);
 
         if (this._settings.get_boolean('siri-super-key')) {
-            // Take the Super key over from the Activities overview: block its
-            // handler(s) and connect ours.
-            this._blockedIds = [];
-            const id = GObject.signal_handler_find(global.display, {signalId: 'overlay-key'});
-            if (id) {
-                GObject.signal_handler_block(global.display, id);
-                this._blockedIds.push(id);
+            // Take the Super key over from the Activities overview and from
+            // every other handler (Ubuntu Dock / Dash to Dock connect their
+            // own): block them all, then connect ours.
+            this._blockedAll = 0;
+            try {
+                this._blockedAll = GObject.signal_handlers_block_matched(global.display,
+                    {signalId: 'overlay-key'});
+            } catch (e) {
+                const id = GObject.signal_handler_find(global.display, {signalId: 'overlay-key'});
+                if (id) {
+                    GObject.signal_handler_block(global.display, id);
+                    this._blockedIds = [id];
+                }
             }
             this._overlayId = global.display.connect('overlay-key', () => this._onSuper());
         }
@@ -1129,6 +1135,9 @@ export class Siri {
         if (this._overlayId)
             global.display.disconnect(this._overlayId);
         this._overlayId = 0;
+        if (this._blockedAll)
+            GObject.signal_handlers_unblock_matched(global.display, {signalId: 'overlay-key'});
+        this._blockedAll = 0;
         for (const id of this._blockedIds ?? [])
             GObject.signal_handler_unblock(global.display, id);
         this._blockedIds = [];
@@ -1154,7 +1163,9 @@ export class Siri {
             this._launchpad?.close();
             return;
         }
-        if (Main.overview.visible) {
+        // An overview that is still sliding in was opened by another handler
+        // of this same key press (a dock connected after us): Siri wins.
+        if (Main.overview.visible && !Main.overview.animationInProgress) {
             Main.overview.hide();
             return;
         }
