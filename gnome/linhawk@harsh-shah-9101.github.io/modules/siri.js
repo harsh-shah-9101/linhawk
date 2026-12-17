@@ -30,7 +30,7 @@ import Cairo from 'cairo';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {fold, onKeyPress, vertical} from '../lib/util.js';
+import {fold, grabLostKeyboard, onKeyPress, vertical} from '../lib/util.js';
 import {
     actions, calculate, ClipboardHistory, FileIndex, fileIcon, folders,
     installedApps, openUri, recentApps, score,
@@ -413,7 +413,7 @@ const SiriPopup = GObject.registerClass({
     open() {
         Main.uiGroup.add_child(this);
         this._grab = Main.pushModal(this, {actionMode: Shell.ActionMode.POPUP});
-        if (!(this._grab.get_seat_state() & Clutter.GrabState.KEYBOARD)) {
+        if (grabLostKeyboard(this._grab)) {
             Main.popModal(this._grab);
             this._grab = null;
             this.destroy();
@@ -1057,7 +1057,7 @@ const Launchpad = GObject.registerClass({
     open() {
         Main.uiGroup.add_child(this);
         this._grab = Main.pushModal(this, {actionMode: Shell.ActionMode.POPUP});
-        if (!(this._grab.get_seat_state() & Clutter.GrabState.KEYBOARD)) {
+        if (grabLostKeyboard(this._grab)) {
             this.destroy();
             return false;
         }

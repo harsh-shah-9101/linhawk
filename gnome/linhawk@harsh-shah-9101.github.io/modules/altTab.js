@@ -21,7 +21,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {vertical} from '../lib/util.js';
+import {grabLostKeyboard, vertical} from '../lib/util.js';
 
 const BINDINGS = [
     'switch-applications', 'switch-applications-backward',
@@ -219,7 +219,7 @@ const CoverSwitcher = GObject.registerClass({
         Main.uiGroup.add_child(this);
         this._grab = Main.pushModal(this);
         // Another grab is active (e.g. a menu): behave like GNOME and give up.
-        if (!(this._grab.get_seat_state() & Clutter.GrabState.KEYBOARD)) {
+        if (grabLostKeyboard(this._grab)) {
             this._popModal();
             Main.uiGroup.remove_child(this);
             return false;

@@ -157,3 +157,14 @@ export function vertical() {
     }
     return _orientation ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
 }
+
+/**
+ * True when a modal grab from Main.pushModal() did not get the keyboard
+ * (another menu or popup holds it). GNOME 50 removed
+ * Clutter.Grab.get_seat_state(); there a grab always counts as taken.
+ */
+export function grabLostKeyboard(grab) {
+    if (!grab || typeof grab.get_seat_state !== 'function')
+        return false;
+    return !(grab.get_seat_state() & Clutter.GrabState.KEYBOARD);
+}
