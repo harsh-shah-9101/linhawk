@@ -18,7 +18,16 @@ rm -rf "$DEST"
 STATE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/linhawk"
 if [ -f "$STATE_DIR/disabled-docks" ]; then
     sort -u "$STATE_DIR/disabled-docks" | while read -r dock; do
-        if [ -n "$dock" ] && gnome-extensions enable "$dock" 2>/dev/null; then echo "Turned $dock back on."; fi
+        [ -n "$dock" ] || continue
+        if gnome-extensions enable "$dock" 2>/dev/null; then
+            echo "Turned $dock back on."
+        else
+            # GNOME Shell is not running: take it off the disabled list.
+            listed=$(gsettings get org.gnome.shell disabled-extensions 2>/dev/null || echo "@as []")
+            rest=$(printf '%s' "$listed" | sed -e "s/'$dock'//" -e 's/\[, */[/' -e 's/, *\]/]/' -e 's/, *, */, /')
+            [ "$rest" = "[]" ] && rest="@as []"
+            gsettings set org.gnome.shell disabled-extensions "$rest" && echo "Turned $dock back on."
+        fi
     done
     rm -f "$STATE_DIR/disabled-docks"
 fi

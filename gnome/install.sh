@@ -56,6 +56,17 @@ if [ "${1:-}" != "--keep-dock" ]; then
         if gnome-extensions info "$dock" 2>/dev/null | grep -qiE 'state: (active|enabled)'; then
             gnome-extensions disable "$dock" && echo "$dock" >> "$STATE_DIR/disabled-docks"
             echo "Turned off $dock (uninstall.sh turns it back on)."
+        elif [ -d "/usr/share/gnome-shell/extensions/$dock" ] || [ -d "$HOME/.local/share/gnome-shell/extensions/$dock" ]; then
+            # GNOME Shell is not running (a TTY, an update before login):
+            # write the setting gnome-extensions would have written.
+            listed=$(gsettings get org.gnome.shell disabled-extensions 2>/dev/null || echo "@as []")
+            case "$listed" in
+                *"'$dock'"*) ;;
+                "@as []"|"[]") gsettings set org.gnome.shell disabled-extensions "['$dock']" &&
+                    echo "$dock" >> "$STATE_DIR/disabled-docks" && echo "Turned off $dock." ;;
+                *) gsettings set org.gnome.shell disabled-extensions "${listed%]*}, '$dock']" &&
+                    echo "$dock" >> "$STATE_DIR/disabled-docks" && echo "Turned off $dock." ;;
+            esac
         fi
     done
 else
