@@ -24,16 +24,15 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends gnome-shell gnome-settings-daemon \
             libglib2.0-bin dbus dbus-user-session libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers \
-            adwaita-icon-theme fonts-cantarell zenity xwayland upower
+            adwaita-icon-theme fonts-cantarell zenity xwayland python3-dbusmock
           gnome-shell --version
 
       - name: Run LinHawk inside GNOME Shell
         run: |
           mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
-          mkdir -p /run/dbus && dbus-daemon --system --fork
           useradd -m tester || true
           cp -r . /home/tester/linhawk && chown -R tester /home/tester/linhawk
-          su tester -c 'cd /home/tester/linhawk && OUT=/home/tester/out timeout 300 dbus-run-session -- bash gnome/tests/shell-test.sh' | tee shell-test.txt
+          su tester -c 'cd /home/tester/linhawk && LINHAWK_FAKE_SYSTEM=1 OUT=/home/tester/out timeout 300 dbus-run-session -- bash gnome/tests/shell-test.sh' | tee shell-test.txt
           mkdir -p out && cp -r /home/tester/out/. out/ && cp shell-test.txt out/
 
       - uses: actions/upload-artifact@v5

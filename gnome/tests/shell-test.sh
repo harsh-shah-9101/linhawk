@@ -15,6 +15,32 @@ mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
 export XDG_SESSION_TYPE=wayland
 export GSETTINGS_BACKEND=keyfile
 
+# A private system bus with a fake login manager and a battery, when the
+# machine has none (containers).
+if [ "${LINHAWK_FAKE_SYSTEM:-0}" = 1 ]; then
+    cat > /tmp/lh-system.conf <<'CONF'
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>system</type>
+  <listen>unix:path=/tmp/lh-system-bus</listen>
+  <policy context="default">
+    <allow user="*"/><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/>
+  </policy>
+</busconfig>
+CONF
+    dbus-daemon --config-file=/tmp/lh-system.conf --fork
+    export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/lh-system-bus
+    python3 -m dbusmock --system --template logind >/dev/null 2>&1 &
+    python3 -m dbusmock --system --template upower >/dev/null 2>&1 &
+    sleep 2
+    gdbus call --system --dest org.freedesktop.UPower --object-path /org/freedesktop/UPower \
+        --method org.freedesktop.DBus.Mock.AddDischargingBattery BAT0 Battery 76.0 9000 >/dev/null 2>&1 || true
+    gdbus call --system --dest org.freedesktop.UPower --object-path /org/freedesktop/UPower \
+        --method org.freedesktop.DBus.Mock.SetupDisplayDevice 2 2 76.0 40.0 52.0 10.0 9000 0 true battery-good-symbolic 1 \
+        >/dev/null 2>&1 || echo "no display device mock"
+fi
+
 # Install LinHawk and enable it before the shell starts.
 bash "$HERE/../install.sh" --keep-dock || true
 gsettings set org.gnome.shell enabled-extensions "['$UUID']"
