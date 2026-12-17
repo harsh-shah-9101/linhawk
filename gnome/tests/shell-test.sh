@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Starts a real GNOME Shell (headless, Wayland) with LinHawk enabled, drives it
+# with a virtual keyboard and mouse, and saves screenshots, the module states
+# and the shell's log in $OUT. Run it inside `dbus-run-session`.
+#
+#   OUT=/tmp/out dbus-run-session -- bash gnome/tests/shell-test.sh
+set -u
+
+UUID="linhawk@harsh-shah-9101.github.io"
+OUT="${OUT:-$PWD/gnome-test}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+mkdir -p "$OUT"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/xdg-$$}"
+mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+export XDG_SESSION_TYPE=wayland
+export GSETTINGS_BACKEND=keyfile
+
+# Install LinHawk and enable it before the shell starts.
+bash "$HERE/../install.sh" --keep-dock || true
+gsettings set org.gnome.shell enabled-extensions "['$UUID']"
+gsettings set org.gnome.shell disable-user-extensions false
+gsettings set org.gnome.shell welcome-dialog-last-shown-version '999' 2>/dev/null || true
+
+gnome-shell --headless --wayland --virtual-monitor 1920x1080 --unsafe-mode \
+    > "$OUT/shell.log" 2>&1 &
+SHELL_PID=$!
+
+call() { gdbus call --session --dest org.gnome.Shell "$@"; }
+for _ in $(seq 1 90); do
+    call --object-path /org/gnome/Shell --method org.freedesktop.DBus.Properties.Get \
+        org.gnome.Shell ShellVersion >/dev/null 2>&1 && break
+    sleep 1
+done
+echo "Shell: $(call --object-path /org/gnome/Shell --method org.freedesktop.DBus.Properties.Get org.gnome.Shell ShellVersion 2>&1)"
+sleep 6
+
+ev() {
+    call --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1" 2>&1
+}
+shot() {
+    call --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot \
+        false false "$OUT/$1.png" >/dev/null 2>&1 || echo "screenshot $1 failed"
+    echo "--- $1"
+}
+step() { echo; echo "=== $1"; }
+
+PRE="const ext = Main.extensionManager.lookup('$UUID'); const L = ext?.stateObj;
+const Clutter = imports.gi.Clutter; const GLib = imports.gi.GLib;
+const seat = Clutter.get_default_backend().get_default_seat();
+global._lhKeys ??= seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+global._lhMouse ??= seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+const now = () => GLib.get_monotonic_time();
+const key = (k, down) => global._lhKeys.notify_keyval(now(), k, down ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
+const move = (x, y) => global._lhMouse.notify_absolute_motion(now(), x, y);
+const click = (x, y, b = 1) => { move(x, y); global._lhMouse.notify_button(now(), b, Clutter.ButtonState.PRESSED); global._lhMouse.notify_button(now(), b, Clutter.ButtonState.RELEASED); };
+const center = a => { const [x, y] = a.get_transformed_position(); const [w, h] = a.get_transformed_size(); return [x + w / 2, y + h / 2]; };"
+
+step "state"
+ev "Main.overview.hide(); 'ok'"
+sleep 2
+ev "$PRE
+JSON.stringify({state: ext?.state, error: String(ext?.error ?? ''), running: L?._running ? [...L._running.keys()] : null,
+  panelBoxVisible: Main.layoutManager.panelBox.visible,
+  island: (() => { const i = L?.getModule('island'); if (!i?._actor) return null; const a = i._actor;
+     return {x: a.x, y: a.y, w: a.width, h: a.height, visible: a.visible, mapped: a.mapped, opacity: a.opacity, items: i._items.filter(b => b.visible).length}; })()})"
+shot 01-desktop
+
+step "island hover (move to the top centre)"
+ev "$PRE move(960, 4); 'ok'"
+sleep 1.5
+shot 02-island-hover
+
+for panel in control calendar battery power menu; do
+    step "island panel: $panel"
+    ev "$PRE const i = L.getModule('island'); i._panels.toggle('$panel', null); JSON.stringify({open: i._panels.isOpen})"
+    sleep 1.2
+    shot "03-panel-$panel"
+    ev "$PRE L.getModule('island')._panels.close(true); 'closed'"
+    sleep 0.4
+done
+
+step "island: click the clock with the mouse"
+ev "$PRE const i = L.getModule('island'); if (i._minimized) i._expandFromLine(); 'ok'"
+sleep 0.8
+ev "$PRE const i = L.getModule('island'); const [x, y] = center(i._clock); click(x, y); JSON.stringify({x, y})"
+sleep 1.2
+shot 04-clock-click
+ev "$PRE key(Clutter.KEY_Escape, true); key(Clutter.KEY_Escape, false); 'esc'"
+sleep 0.6
+
+step "Siri: press Super"
+ev "$PRE key(Clutter.KEY_Super_L, true); key(Clutter.KEY_Super_L, false); 'super'"
+sleep 0.25
+shot 05-siri-intro
+sleep 1.2
+ev "$PRE const s = L.getModule('siri'); JSON.stringify({popup: !!s?._popup, overview: Main.overview.visible})"
+shot 06-siri-open
+ev "$PRE const p = L.getModule('siri')._popup; if (p) p._entry.text = 'term'; 'typed'"
+sleep 0.8
+shot 07-siri-search
+ev "$PRE key(Clutter.KEY_Escape, true); key(Clutter.KEY_Escape, false); key(Clutter.KEY_Escape, true); key(Clutter.KEY_Escape, false); 'esc'"
+sleep 1
+
+step "Alt+Tab with two windows"
+for t in One Two; do
+    WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland zenity --info --title "Window $t" --text "LinHawk test window $t" >/dev/null 2>&1 &
+done
+sleep 4
+ev "$PRE key(Clutter.KEY_Alt_L, true); key(Clutter.KEY_Tab, true); key(Clutter.KEY_Tab, false); 'alt+tab'"
+sleep 1.2
+ev "$PRE JSON.stringify({switcher: !!L.getModule('altTab')?._popup, windows: global.display.get_tab_list(0, null).length})"
+shot 08-alttab
+ev "$PRE key(Clutter.KEY_Alt_L, false); 'released'"
+sleep 1
+shot 09-after-alttab
+
+step "dock"
+ev "$PRE move(960, 1075); 'ok'"
+sleep 1.5
+shot 10-dock
+
+step "LinHawk lines in the shell log"
+grep -n -i -E "linhawk|JS ERROR|TypeError|ReferenceError|SyntaxError|Gjs-CRITICAL|Extension .* had error" "$OUT/shell.log" | head -80
+
+kill "$SHELL_PID" 2>/dev/null
+wait "$SHELL_PID" 2>/dev/null
+exit 0

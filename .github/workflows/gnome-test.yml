@@ -1,0 +1,41 @@
+name: GNOME Shell test
+
+on:
+  push:
+    branches: [main]
+    paths: ['gnome/**', '.github/workflows/gnome-test.yml']
+  workflow_dispatch:
+
+jobs:
+  shell:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:24.04', 'ubuntu:25.10']
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install GNOME Shell
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends gnome-shell gnome-settings-daemon \
+            libglib2.0-bin dbus dbus-user-session libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers \
+            adwaita-icon-theme fonts-cantarell zenity xwayland upower
+          gnome-shell --version
+
+      - name: Run LinHawk inside GNOME Shell
+        run: |
+          useradd -m tester || true
+          cp -r . /home/tester/linhawk && chown -R tester /home/tester/linhawk
+          su tester -c 'cd /home/tester/linhawk && OUT=/home/tester/out timeout 300 dbus-run-session -- bash gnome/tests/shell-test.sh' | tee shell-test.txt
+          mkdir -p out && cp -r /home/tester/out/. out/ && cp shell-test.txt out/
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: gnome-test-${{ strategy.job-index }}
+          path: out
